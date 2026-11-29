@@ -99,7 +99,8 @@ static inline VOID __NewList(struct List *_NewList_list) {
 APTR __LibInit(long __segListIn asm("a0"), struct Library *_masterlib asm("d0"), struct ExecBase *__sysBase asm("a6")) {
 	// get access to the data
 	register long *a4 asm("a4");
-	asm volatile("move.l	a4,-(a7)" :: "r"(a4));
+	long *caller_a4;
+	asm volatile("move.l	%1,%0" : "=r"(caller_a4) : "r"(a4));
 	asm volatile("lea	___a4_init,%0;\n" : "=r"(a4));
 
 	struct Library *masterlib = _masterlib;
@@ -130,7 +131,7 @@ APTR __LibInit(long __segListIn asm("a0"), struct Library *_masterlib asm("d0"),
 
 	__NewList(&__libList);
 
-	asm volatile("move.l	(a7)+,a4" : "=r"(a4));
+	asm volatile("move.l	%1,%0" : "=r"(a4) : "r"(caller_a4));
 
 	/* this will be added to SysBase->LibList */
 	return masterlib;
@@ -139,7 +140,8 @@ APTR __LibInit(long __segListIn asm("a0"), struct Library *_masterlib asm("d0"),
 // bye bye library
 long __LibExpunge(struct Library *_masterlib asm("a6")) {
 	register long *a4 asm("a4");
-	asm volatile("move.l	a4,-(a7)" :: "r"(a4));
+	long *caller_a4;
+	asm volatile("move.l	%1,%0" : "=r"(caller_a4) : "r"(a4));
 	asm volatile("lea	___a4_init,%0;\n" : "=r"(a4));
 
 	struct Library *masterlib = _masterlib;
@@ -158,7 +160,7 @@ long __LibExpunge(struct Library *_masterlib asm("a6")) {
 		FreeMem((-neg + (char* )masterlib), neg + masterlib->lib_PosSize);
 	}
 	/* return the seglist for UnLoadSeg() */
-	asm volatile("move.l	(a7)+,a4" : "=r"(a4));
+	asm volatile("move.l	%1,%0" : "=r"(a4) : "r"(caller_a4));
 	return sl;
 }
 
@@ -166,7 +168,8 @@ long __LibExpunge(struct Library *_masterlib asm("a6")) {
 struct Library*
 __LibOpen(struct Library *_masterlib asm("a6")) {
 	register long *a4 asm("a4");
-	asm volatile("move.l	a4,-(a7)" :: "r"(a4));
+	long *caller_a4;
+	asm volatile("move.l	%1,%0" : "=r"(caller_a4) : "r"(a4));
 	asm volatile("lea	___a4_init,%0;\n" : "=r"(a4));
 
 	struct Library *masterlib = _masterlib;
@@ -183,7 +186,7 @@ __LibOpen(struct Library *_masterlib asm("a6")) {
 		struct Library *childLib = (struct Library*) node->ln_Name;
 		if (childLib->lib_Sum == (ULONG) task) {
 			++childLib->lib_OpenCnt;
-			asm volatile("move.l	(a7)+,a4" : "=r"(a4));
+			asm volatile("move.l	%1,%0" : "=r"(a4) : "r"(caller_a4));
 			return childLib;
 		}
 	}
@@ -239,7 +242,7 @@ __LibOpen(struct Library *_masterlib asm("a6")) {
 	__a4List.a4 = (ULONG)a4;
 	task->tc_TrapData = &__a4List;
 
-	asm volatile("move.l	(a7)+,a4" : "=r"(a4));
+	asm volatile("move.l	%1,%0" : "=r"(a4) : "r"(caller_a4));
 	return childLib;
 }
 
@@ -247,13 +250,14 @@ __LibOpen(struct Library *_masterlib asm("a6")) {
  * A safe way to restore a4: search the A4List
  */
 void __restore_a4() {
+	register long *a4 asm("a4");
 	asm volatile("movem.l d0/a0/a1,-(a7)");
 	struct ExecBase * SysBase = *(struct ExecBase **)4;
 	struct Task * task = SysBase->ThisTask;
 	struct A4List * a4i = (struct A4List *)task->tc_TrapData;
 	while (a4i) {
 		if (a4i->code == __LibOpen) {
-			asm volatile("move.l %0,a4" :: "a"(a4i->a4));
+			asm volatile("move.l %1,%0" : "=r"(a4) : "a"(a4i->a4));
 			break;
 		}
 		a4i = a4i->next;
@@ -264,7 +268,8 @@ void __restore_a4() {
 // close the library
 long __LibClose(struct Library *childLib asm("a6")) {
 	register long *a4 asm("a4");
-	asm volatile("move.l	a4,-(a7)" :: "r"(a4));
+	long *caller_a4;
+	asm volatile("move.l	%1,%0" : "=r"(caller_a4) : "r"(a4));
 	asm volatile("lea	32766(%1),%0;\n" : "=r"(a4) : "a"(childLib));
 
 	Forbid();
@@ -293,7 +298,7 @@ long __LibClose(struct Library *childLib asm("a6")) {
 
 	}
 	Permit();
-	asm volatile("move.l	(a7)+,a4" : "=r"(a4));
+	asm volatile("move.l	%1,%0" : "=r"(a4) : "r"(caller_a4));
 	return r;
 }
 
@@ -316,8 +321,9 @@ char const * __so_xlib_init(char const *name, void **to) {
 		if (0 == strcmp(name, oname)) {
 			*to = v;
 			if ((char *)v > &__export_stubs_start && (char *)v < &__export_stubs_end) {
-				register long * l asm("a2") = (long *)v - 1;
-				asm volatile("move.l a4,(%0)" :: "r"(l));
+				register long *a4 asm("a4");
+				long *l = (long *)v - 1;
+				asm volatile("move.l %1,(%0)" :: "a"(l), "r"(a4) : "memory");
 			}
 			return 0;
 		}
@@ -327,7 +333,8 @@ char const * __so_xlib_init(char const *name, void **to) {
 
 char const * __ResolveSymbols(long *p asm("a0"), struct Library *childLib asm("a6")) {
 	register long *a4 asm("a4");
-	asm volatile("move.l	a4,-(a7)" :: "r"(a4));
+	long *caller_a4;
+	asm volatile("move.l	%1,%0" : "=r"(caller_a4) : "r"(a4));
 	asm volatile("lea	32766(%1),%0;\n" : "=r"(a4) : "a"(childLib));
 	char const * r = 0;
 	while (!r && *p) {
@@ -338,7 +345,7 @@ char const * __ResolveSymbols(long *p asm("a0"), struct Library *childLib asm("a
 
 	CacheClearU();
 
-	asm volatile("move.l	(a7)+,a4" : "=r"(a4));
+	asm volatile("move.l	%1,%0" : "=r"(a4) : "r"(caller_a4));
 	return r;
 }
 
