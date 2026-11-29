@@ -48,7 +48,7 @@ const char __libName[80] = { 0 };
 const APTR __FuncTable__[];
 
 struct ExecBase *SysBase = 0;
-struct Library *__theMasterLib = 0;
+struct Library *__theParentLib = 0;
 long __segList = 0;
 long __initFailed = 0;
 
@@ -86,7 +86,25 @@ const int __ZZZ_LIST__[1] = { 0 };
 __attribute__((section(".end_of_dlists")))
 int __ZZZ_DLIST__[1] = { 0 };
 
+/* How far a4 points past the start of the data, as ___a4_init does
+   (binutils' ld/scripttempl/amiga_bss.sc): -fbaserel code reaches the data
+   with signed 16-bit displacements from a4, which then cover its first 64 KB.
+   Each instance's data starts with its library base.  */
+#define A4_BIAS 0x7ffe
+#define STR_(x) #x
+#define STR(x) STR_(x)
+
+/* The library's vectors: the trampolines at the end of this file, which
+   save the caller's a4, load the library's and call the C functions below,
+   which run with it as any -fbaserel code does.  __LibInit, __LibOpen and
+   __LibExpunge run with the parent's data, ___a4_init; __LibClose and
+   __ResolveSymbols with the data of the instance that exec passes in a6.  */
+APTR __LibInit(long segList asm("a0"), struct Library *parentLib asm("d0"), struct ExecBase *sysBase asm("a6"));
+struct Library *__LibOpen(struct Library *parentLib asm("a6"));
 long __LibClose(struct Library *childLib asm("a6"));
+long __LibExpunge(struct Library *parentLib asm("a6"));
+char const *__ResolveSymbols(long *p asm("a0"), struct Library *childLib asm("a6"));
+
 void __callfuncs(const int *p asm("a2"), unsigned short prioo asm("d2"));
 
 static inline VOID __NewList(struct List *_NewList_list) {
@@ -96,19 +114,11 @@ static inline VOID __NewList(struct List *_NewList_list) {
 }
 
 // init the library. defer real init stuff to LibOpen!
-APTR __LibInit(long __segListIn asm("a0"), struct Library *_masterlib asm("d0"), struct ExecBase *__sysBase asm("a6")) {
-	// get access to the data
-	register long *a4 asm("a4");
-	long *caller_a4;
-	asm volatile("move.l	%1,%0" : "=r"(caller_a4) : "r"(a4));
-	asm volatile("lea	___a4_init,%0;\n" : "=r"(a4));
-
-	struct Library *masterlib = _masterlib;
-
+APTR __LibInit_c(long __segListIn asm("a0"), struct Library *parentLib asm("d0"), struct ExecBase *__sysBase asm("a6")) {
 #if 0
 	{
 	struct DosLibrary * DOSBase = (struct DosLibrary *)OldOpenLibrary("dos.library");
-	Printf("neg=%ld, pos=%ld\n", masterlib->lib_NegSize, masterlib->lib_PosSize);
+	Printf("neg=%ld, pos=%ld\n", parentLib->lib_NegSize, parentLib->lib_PosSize);
 	Flush(Output());
 	CloseLibrary(&DOSBase->dl_lib);
 	}
@@ -116,69 +126,51 @@ APTR __LibInit(long __segListIn asm("a0"), struct Library *_masterlib asm("d0"),
 
 	/* setup private data */
 	SysBase = __sysBase;
-	__theMasterLib = masterlib;
+	__theParentLib = parentLib;
 	__segList = __segListIn;
 
 //	/* set up header data */
-	masterlib->lib_Node.ln_Type = NT_LIBRARY;
-	masterlib->lib_Node.ln_Name = __RomTag.rt_Name;
-	masterlib->lib_Flags = LIBF_CHANGED | LIBF_SUMUSED;
-	masterlib->lib_Version = __lib.lib_Version;
-	masterlib->lib_Revision = __lib.lib_Revision;
-	masterlib->lib_IdString = __RomTag.rt_IdString;
+	parentLib->lib_Node.ln_Type = NT_LIBRARY;
+	parentLib->lib_Node.ln_Name = __RomTag.rt_Name;
+	parentLib->lib_Flags = LIBF_CHANGED | LIBF_SUMUSED;
+	parentLib->lib_Version = __lib.lib_Version;
+	parentLib->lib_Revision = __lib.lib_Revision;
+	parentLib->lib_IdString = __RomTag.rt_IdString;
 
-	CopyMem(masterlib, &__lib, sizeof(__lib));
+	CopyMem(parentLib, &__lib, sizeof(__lib));
 
 	__NewList(&__libList);
 
-	asm volatile("move.l	%1,%0" : "=r"(a4) : "r"(caller_a4));
-
 	/* this will be added to SysBase->LibList */
-	return masterlib;
+	return parentLib;
 }
 
 // bye bye library
-long __LibExpunge(struct Library *_masterlib asm("a6")) {
-	register long *a4 asm("a4");
-	long *caller_a4;
-	asm volatile("move.l	%1,%0" : "=r"(caller_a4) : "r"(a4));
-	asm volatile("lea	___a4_init,%0;\n" : "=r"(a4));
-
-	struct Library *masterlib = _masterlib;
-
+long __LibExpunge_c(struct Library *parentLib asm("a6")) {
 	/* set delayed expunge flag */
-	masterlib->lib_Flags |= LIBF_DELEXP;
+	parentLib->lib_Flags |= LIBF_DELEXP;
 
 	long sl = __segList;
 	/* still in use? */
-	if (!masterlib->lib_OpenCnt) {
+	if (!parentLib->lib_OpenCnt) {
 		/* remove lib from SysBase->LibList */
-		Remove(&masterlib->lib_Node);
+		Remove(&parentLib->lib_Node);
 
 		// free the allocated ram of the lib's struct
-		int neg = masterlib->lib_NegSize;
-		FreeMem((-neg + (char* )masterlib), neg + masterlib->lib_PosSize);
+		int neg = parentLib->lib_NegSize;
+		FreeMem((-neg + (char* )parentLib), neg + parentLib->lib_PosSize);
 	}
 	/* return the seglist for UnLoadSeg() */
-	asm volatile("move.l	%1,%0" : "=r"(a4) : "r"(caller_a4));
 	return sl;
 }
 
-// open the library
-struct Library*
-__LibOpen(struct Library *_masterlib asm("a6")) {
-	register long *a4 asm("a4");
-	long *caller_a4;
-	asm volatile("move.l	%1,%0" : "=r"(caller_a4) : "r"(a4));
-	asm volatile("lea	___a4_init,%0;\n" : "=r"(a4));
-
-	struct Library *masterlib = _masterlib;
-
+// open the library: the instance of the calling task, if it has one
+struct Library *__LibOpen_find_c(struct Library *parentLib asm("a6")) {
 	// Forbid is on - increase the counter
-	++masterlib->lib_OpenCnt;
+	++parentLib->lib_OpenCnt;
 
 	/* clear delayed expunge flag */
-	masterlib->lib_Flags &= ~LIBF_DELEXP;
+	parentLib->lib_Flags &= ~LIBF_DELEXP;
 
 	struct Task *task = SysBase->ThisTask;
 	// search the List if the task already opened this library.
@@ -186,31 +178,34 @@ __LibOpen(struct Library *_masterlib asm("a6")) {
 		struct Library *childLib = (struct Library*) node->ln_Name;
 		if (childLib->lib_Sum == (ULONG) task) {
 			++childLib->lib_OpenCnt;
-			asm volatile("move.l	%1,%0" : "=r"(a4) : "r"(caller_a4));
 			return childLib;
 		}
 	}
+	return 0;
+}
 
+// open the library: a new instance, still to be initialized by __LibOpen_init_c
+struct Library *__LibOpen_new_c(struct Library *parentLib asm("a6")) {
 	// get memory per lib
-	unsigned sz = masterlib->lib_PosSize + masterlib->lib_NegSize;
+	unsigned sz = parentLib->lib_PosSize + parentLib->lib_NegSize;
 	char *to = (char*) AllocVec(sz, MEMF_PUBLIC);
 
 	// copy jump table
-	CopyMemQuick(((char* )masterlib) - masterlib->lib_NegSize, to, masterlib->lib_NegSize);
+	CopyMemQuick(((char* )parentLib) - parentLib->lib_NegSize, to, parentLib->lib_NegSize);
 
-	to += masterlib->lib_NegSize;
+	to += parentLib->lib_NegSize;
 
 	// copy data segment
-	CopyMemQuick(&__lib, to, masterlib->lib_PosSize);
+	CopyMemQuick(&__lib, to, parentLib->lib_PosSize);
 
 	struct Library *childLib = (struct Library*) to;
-	childLib->lib_Sum = (ULONG) task;
+	childLib->lib_Sum = (ULONG) SysBase->ThisTask;
 	childLib->lib_OpenCnt = 1;
 	struct Node* node = (struct Node* )&childLib[1];
 	node->ln_Name = (char *)childLib;
 	AddHead(&__libList, node); // the child's libList as node...
 
-	// apply datadata relocs
+	// apply datadata relocs, from the linker's table, which is not a4-relative
 	long *p;
 	asm volatile("lea	___datadata_relocs,%0" : "=r"(p));
 	long count = *p++;
@@ -221,84 +216,82 @@ __LibOpen(struct Library *_masterlib asm("a6")) {
 		--count;
 	}
 	CacheClearU();
-
-	// reload a4 for the child library
-	asm volatile(
-			"move.l	%1,%0;\n"
-			"add.l #32766,%0;\n"
-			: "=r"(a4) : "r"(childLib));
-
-	// run init
-	__callfuncs(&__INIT_LIST__[1], 0);
-
-	if (__initFailed) {
-		__LibClose(childLib);
-		childLib = 0;
-	}
-
-	// queue the library into pr_Task->tc_TrapData
-	__a4List.next = (struct A4List *)task->tc_TrapData;
-	__a4List.code = __LibOpen;
-	__a4List.a4 = (ULONG)a4;
-	task->tc_TrapData = &__a4List;
-
-	asm volatile("move.l	%1,%0" : "=r"(a4) : "r"(caller_a4));
 	return childLib;
 }
 
-/**
- * A safe way to restore a4: search the A4List
- */
-void __restore_a4() {
-	register long *a4 asm("a4");
-	asm volatile("movem.l d0/a0/a1,-(a7)");
+// open the library: initialize a new instance, with its data
+struct Library *__LibOpen_init_c(struct Library *childLib asm("a0")) {
+	// run init
+	__callfuncs(&__INIT_LIST__[1], 0);
+
+	// a failed instance is freed: queue nothing of it
+	if (__initFailed) {
+		__LibClose(childLib);
+		return 0;
+	}
+
+	// queue the library into pr_Task->tc_TrapData
+	struct Task *task = SysBase->ThisTask;
+	__a4List.next = (struct A4List *)task->tc_TrapData;
+	__a4List.code = __LibOpen;
+	__a4List.a4 = (ULONG)&__lib + A4_BIAS;
+	task->tc_TrapData = &__a4List;
+
+	return childLib;
+}
+
+// The a4 of the calling task's instance, for __restore_a4, or 0.  It runs
+// with the caller's a4, so it reads no data.
+ULONG __find_a4(void) {
 	struct ExecBase * SysBase = *(struct ExecBase **)4;
 	struct Task * task = SysBase->ThisTask;
 	struct A4List * a4i = (struct A4List *)task->tc_TrapData;
 	while (a4i) {
-		if (a4i->code == __LibOpen) {
-			asm volatile("move.l %1,%0" : "=r"(a4) : "a"(a4i->a4));
-			break;
-		}
+		if (a4i->code == __LibOpen)
+			return a4i->a4;
 		a4i = a4i->next;
 	}
-	asm volatile("movem.l (a7)+,d0/a0/a1");
+	return 0;
 }
 
-// close the library
-long __LibClose(struct Library *childLib asm("a6")) {
-	register long *a4 asm("a4");
-	long *caller_a4;
-	asm volatile("move.l	%1,%0" : "=r"(caller_a4) : "r"(a4));
-	asm volatile("lea	32766(%1),%0;\n" : "=r"(a4) : "a"(childLib));
-
+// close the library: with the instance's data.  Return 1 if it freed the
+// instance, still in Forbid(), for __LibClose_last_c.
+long __LibClose_c(struct Library *childLib asm("a6")) {
 	Forbid();
-	--__theMasterLib->lib_OpenCnt;
+	--__theParentLib->lib_OpenCnt;
 	// still in user
-	long r = 0;
-	if (!--childLib->lib_OpenCnt) {
-		// disable forbid during cleanup
+	if (--childLib->lib_OpenCnt) {
 		Permit();
-
-		// run exit
-		__cleanupflag ^= -1;
-		__callfuncs(&__EXIT_LIST__[1], -1);
-
-		// forbid again
-		Forbid();
-		// free the instance
-		Remove((struct Node* )&childLib[1]);
-		FreeVec(((char* )childLib) - childLib->lib_NegSize);
-
-		// load a4 with initial data segment
-		asm volatile("lea	___a4_init,%0;\n" : "=r"(a4));
-		/* one less user */
-		if (!__theMasterLib->lib_OpenCnt && (__theMasterLib->lib_Flags & LIBF_DELEXP))
-			r = __LibExpunge(__theMasterLib);
-
+		return 0;
 	}
+	// disable forbid during cleanup
 	Permit();
-	asm volatile("move.l	%1,%0" : "=r"(a4) : "r"(caller_a4));
+
+	// run exit
+	__cleanupflag ^= -1;
+	__callfuncs(&__EXIT_LIST__[1], -1);
+
+	// forbid again
+	Forbid();
+	// unlink the instance from its opener's tc_TrapData, then free it
+	struct Task *task = (struct Task *)childLib->lib_Sum;
+	for (struct A4List **pp = (struct A4List **)&task->tc_TrapData; *pp; pp = &(*pp)->next)
+		if (*pp == &__a4List) {
+			*pp = __a4List.next;
+			break;
+		}
+	Remove((struct Node* )&childLib[1]);
+	FreeVec(((char* )childLib) - childLib->lib_NegSize);
+	return 1;
+}
+
+// close the library: with the parent's data, after the last close of an instance
+long __LibClose_last_c(void) {
+	long r = 0;
+	/* one less user */
+	if (!__theParentLib->lib_OpenCnt && (__theParentLib->lib_Flags & LIBF_DELEXP))
+		r = __LibExpunge_c(__theParentLib);
+	Permit();
 	return r;
 }
 
@@ -306,8 +299,7 @@ long __LibClose(struct Library *childLib asm("a6")) {
 extern char __export_stubs_start;
 extern char __export_stubs_end;
 
-__regargs
-char const * __so_xlib_init(char const *name, void **to) {
+static char const * __so_xlib_init(char const *name, void **to, ULONG a4) {
 	long *p = &__so_xlib_export[1];
 	while (*p) {
 		char const *oname = (char const*) *p++;
@@ -320,32 +312,24 @@ char const * __so_xlib_init(char const *name, void **to) {
 		void *v = (void*) *p++;
 		if (0 == strcmp(name, oname)) {
 			*to = v;
-			if ((char *)v > &__export_stubs_start && (char *)v < &__export_stubs_end) {
-				register long *a4 asm("a4");
-				long *l = (long *)v - 1;
-				asm volatile("move.l %1,(%0)" :: "a"(l), "r"(a4) : "memory");
-			}
+			// mkstub's export wrappers load their a4 from the long before them
+			if ((char *)v > &__export_stubs_start && (char *)v < &__export_stubs_end)
+				*((ULONG *)v - 1) = a4;
 			return 0;
 		}
 	}
 	return name;
 }
 
-char const * __ResolveSymbols(long *p asm("a0"), struct Library *childLib asm("a6")) {
-	register long *a4 asm("a4");
-	long *caller_a4;
-	asm volatile("move.l	%1,%0" : "=r"(caller_a4) : "r"(a4));
-	asm volatile("lea	32766(%1),%0;\n" : "=r"(a4) : "a"(childLib));
+char const * __ResolveSymbols_c(long *p asm("a0"), struct Library *childLib asm("a6")) {
 	char const * r = 0;
 	while (!r && *p) {
 		char const *name = (char const*) *p++;
 		void **to = (void**) *p++;
-		r = __so_xlib_init(name, to);
+		r = __so_xlib_init(name, to, (ULONG)childLib + A4_BIAS);
 	}
 
 	CacheClearU();
-
-	asm volatile("move.l	%1,%0" : "=r"(a4) : "r"(caller_a4));
 	return r;
 }
 
@@ -398,3 +382,75 @@ void __callfuncs(const int *q asm("a2"), unsigned short order asm("d2")) {
 void exit(int x) {
 	__initFailed = x;
 }
+
+/* The vectors.  Each keeps the arguments exec passes in registers, saves
+   the caller's a4 and loads the library's for the C function.  __LibOpen
+   and __LibClose switch between the parent's data and an instance's.
+   __restore_a4 is what gcc calls from the prologue of a __saveds function:
+   it loads the a4 of the calling task's instance and keeps every other
+   register, which may still hold arguments.  */
+asm(".set A4_BIAS, " STR(A4_BIAS) "\n" R"asm(
+	.text
+	.even
+	.globl	___LibInit, ___LibExpunge, ___LibOpen, ___LibClose
+	.globl	___ResolveSymbols, ___restore_a4
+
+| a0: segment list, d0: library, a6: SysBase
+___LibInit:
+	move.l	a4,-(sp)
+	lea	___a4_init,a4
+	bsr.w	___LibInit_c
+	move.l	(sp)+,a4
+	rts
+
+| a6: the parent library
+___LibExpunge:
+	move.l	a4,-(sp)
+	lea	___a4_init,a4
+	bsr.w	___LibExpunge_c
+	move.l	(sp)+,a4
+	rts
+
+| a6: the parent library
+___LibOpen:
+	move.l	a4,-(sp)
+	lea	___a4_init,a4
+	bsr.w	___LibOpen_find_c
+	tst.l	d0
+	bne.s	1f
+	bsr.w	___LibOpen_new_c
+	move.l	d0,a0
+	lea	A4_BIAS(a0),a4
+	bsr.w	___LibOpen_init_c
+1:	move.l	(sp)+,a4
+	rts
+
+| a6: the instance
+___LibClose:
+	move.l	a4,-(sp)
+	lea	A4_BIAS(a6),a4
+	bsr.w	___LibClose_c
+	tst.l	d0
+	beq.s	1f
+	lea	___a4_init,a4
+	bsr.w	___LibClose_last_c
+1:	move.l	(sp)+,a4
+	rts
+
+| a0: the program's symbol list, a6: its instance
+___ResolveSymbols:
+	move.l	a4,-(sp)
+	lea	A4_BIAS(a6),a4
+	bsr.w	___ResolveSymbols_c
+	move.l	(sp)+,a4
+	rts
+
+___restore_a4:
+	movem.l	d0-d1/a0-a1,-(sp)
+	bsr.w	___find_a4
+	tst.l	d0
+	beq.s	1f
+	move.l	d0,a4
+1:	movem.l	(sp)+,d0-d1/a0-a1
+	rts
+)asm");
