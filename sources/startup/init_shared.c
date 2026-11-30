@@ -206,6 +206,10 @@ struct Library *__LibOpen_new_c(struct Library *parentLib asm("a6")) {
 	// get memory per lib
 	unsigned sz = parentLib->lib_PosSize + parentLib->lib_NegSize;
 	char *to = (char*) AllocVec(sz, MEMF_PUBLIC);
+	if (!to) {
+		--parentLib->lib_OpenCnt;
+		return 0;
+	}
 
 	// copy jump table
 	CopyMemQuick(((char* )parentLib) - parentLib->lib_NegSize, to, parentLib->lib_NegSize);
@@ -439,6 +443,8 @@ ___LibOpen:
 	tst.l	d0
 	bne.s	1f
 	bsr.w	___LibOpen_new_c
+	tst.l	d0
+	beq.s	1f
 	move.l	d0,a0
 	lea	A4_BIAS(a0),a4
 	bsr.w	___LibOpen_init_c
