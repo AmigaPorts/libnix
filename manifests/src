@@ -151,8 +151,6 @@ sysdep/libnix/sources/nix/math/__adddf3.c
 sysdep/libnix/sources/nix/math/__addsf3.c
 sysdep/libnix/sources/nix/math/__divdf3.c
 sysdep/libnix/sources/nix/math/__divsf3.c
-sysdep/libnix/sources/nix/math/__eqdf2.c
-sysdep/libnix/sources/nix/math/__eqsf2.c
 sysdep/libnix/sources/nix/math/__extendsfdf2.c
 sysdep/libnix/sources/nix/math/__fixdfsi.c
 sysdep/libnix/sources/nix/math/__fixsfsi.c

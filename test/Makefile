@@ -147,9 +147,7 @@ clock_SRCS = \
 	$(addprefix ../sources/nix/time/,time.c gettimeofday.c localtime.c clock_gettime.c) \
 	$(addprefix ../sources/nix20/locale/,__gmtoffset.c setlocale.c)
 
-fcmp_SRCS = ../sources/math/math/__eqdf2.c ../sources/math/math/__eqsf2.c
 fcmp_CFLAGS = -m68000
-fcmp_LIBS = -lm
 
 # F_DUPFD makes its copy with dup2(), and close() frees it; pipe() gives its
 # ends their access modes.
