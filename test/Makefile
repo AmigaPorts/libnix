@@ -64,6 +64,7 @@ TARGET_TESTS = \
 	scanf_fmt \
 	scanf_int \
 	scanf_round \
+	shared_init \
 	sock_dup \
 	sscanf \
 	stack \
@@ -81,7 +82,7 @@ THREAD_TESTS = \
 	cxa-dtors \
 	setlocale_threads
 THREAD_MODEL := $(shell $(CROSS_CC) -v 2>&1 | sed -n 's/^Thread model: //p')
-RUN_TESTS = $(filter-out $(if $(findstring volamos,$(SIM)),,$(LIBRARY_TESTS)),$(TARGET_TESTS)) \
+RUN_TESTS = $(filter-out $(if $(findstring volamos,$(SIM)),,$(LIBRARY_TESTS) $(SHARED_TESTS)),$(TARGET_TESTS)) \
 	$(if $(filter-out single,$(THREAD_MODEL)),$(THREAD_TESTS))
 
 # Need a TCP/IP stack, which volamos has with --net; they skip themselves
@@ -92,6 +93,9 @@ NET_SIMFLAGS = $(if $(findstring volamos,$(SIM)),--net)
 # Run on the installed libnix4.library, which volamos loads from the
 # directory --libs-dir names; they run only under volamos.
 LIBRARY_TESTS = libnix4
+
+# Run on shared libraries built here in $(O)/<test>-libs, only under volamos.
+SHARED_TESTS = shared_init
 
 # volamos runs the CPU and FPU the tests are built for, as
 # baseboards/volamos.exp in m68k-amigaos-gcc does for check-c.
@@ -288,6 +292,23 @@ setlocale_threads_LIBS = -lpthread -lm
 
 cxa-dtors_LIBS = -lpthread -latomic
 
+# shared_init opens libraries built from shared_init_lib.c with this tree's
+# init_shared.c, compiled as Makefile.m68k-amigaos compiles it.
+SHARED_INIT_LIBS = shared_init_ok shared_init_initexit shared_init_exitexit
+shared_init_initexit_DEFS = -DINIT_EXIT
+shared_init_exitexit_DEFS = -DEXIT_EXIT
+
+$(O)/obj/shared_init/init_shared.o: ../sources/startup/init_shared.c
+	@mkdir -p $(@D)
+	$(Q)$(CROSS_CC) $(LIB_CFLAGS) -fbaserel -m68000 -Os -MMD -MP -c -o $@ $<
+
+$(O)/shared_init-libs/%.library: shared_init_lib.c $(O)/obj/shared_init/init_shared.o
+	@mkdir -p $(@D)
+	$(Q)$(CROSS_CC) -shared -fbaserel -mcrt=nix20 -nostartfiles -Os $($*_DEFS) -o $@ \
+	  $(O)/obj/shared_init/init_shared.o $< -Wl,-ulibVersionMajor=1,-ulibVersionMinor=0,-ulibName=$*
+
+$(O)/shared_init: $(SHARED_INIT_LIBS:%=$(O)/shared_init-libs/%.library)
+
 # A test's objects go in $(O)/obj/<test>/, so two tests may compile the same
 # source with different flags.
 test_objs = $(addprefix $(O)/obj/$(1)/,$(notdir $($(1)_SRCS:.c=.o)))
@@ -329,6 +350,7 @@ check-target: $(addprefix $(O)/,$(RUN_TESTS))
 			lib=$$($(CROSS_CC) -mcrt=library -print-file-name=../libnix4.library); \
 			flags="$$flags --libs-dir $$(dirname $$lib)";; \
 		esac; \
+		case " $(SHARED_TESTS) " in *" $$t "*) flags="$$flags --libs-dir $$t-libs";; esac; \
 		if (cd $(O) && $(SIM) $$flags ./$$t) >$(O)/$$t.log 2>&1; then \
 			if grep -q '^SKIP: ' $(O)/$$t.log; then sed -n "s/^SKIP: /SKIP: $$t: /p" $(O)/$$t.log; else echo "PASS: $$t"; fi; \
 		else \
