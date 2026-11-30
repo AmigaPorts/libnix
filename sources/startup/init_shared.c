@@ -50,12 +50,16 @@ const APTR __FuncTable__[];
 struct ExecBase *SysBase = 0;
 struct Library *__theParentLib = 0;
 long __segList = 0;
-long __initFailed = 0;
 
 // needed per instance
 unsigned short __cleanupflag = 0;
 long __save_a4;
 long __save_sp;
+
+// exit() in an init or exit function returns through this to
+// __callfuncs_catch(), with __exit_set.
+void *__exit_buf[5];
+long __exit_set;
 
 struct A4List {
 	struct A4List * next;
@@ -106,6 +110,19 @@ long __LibExpunge(struct Library *parentLib asm("a6"));
 char const *__ResolveSymbols(long *p asm("a0"), struct Library *childLib asm("a6"));
 
 void __callfuncs(const int *p asm("a2"), unsigned short prioo asm("d2"));
+
+// Run the functions of an init or exit list.  1 if one of them called
+// exit(): the rest of the list doesn't run.
+static long __callfuncs_catch(const int *p, unsigned short order) {
+	if (__builtin_setjmp(__exit_buf)) {
+		__exit_set = 0;
+		return 1;
+	}
+	__exit_set = 1;
+	__callfuncs(p, order);
+	__exit_set = 0;
+	return 0;
+}
 
 static inline VOID __NewList(struct List *_NewList_list) {
 	_NewList_list->lh_TailPred = (struct Node*) _NewList_list;
@@ -221,11 +238,9 @@ struct Library *__LibOpen_new_c(struct Library *parentLib asm("a6")) {
 
 // open the library: initialize a new instance, with its data
 struct Library *__LibOpen_init_c(struct Library *childLib asm("a0")) {
-	// run init
-	__callfuncs(&__INIT_LIST__[1], 0);
-
-	// a failed instance is freed: queue nothing of it
-	if (__initFailed) {
+	// run init; an instance whose init called exit() is freed, and queues
+	// nothing
+	if (__callfuncs_catch(&__INIT_LIST__[1], 0)) {
 		__LibClose(childLib);
 		return 0;
 	}
@@ -269,7 +284,7 @@ long __LibClose_c(struct Library *childLib asm("a6")) {
 
 	// run exit
 	__cleanupflag ^= -1;
-	__callfuncs(&__EXIT_LIST__[1], -1);
+	__callfuncs_catch(&__EXIT_LIST__[1], -1);
 
 	// forbid again
 	Forbid();
@@ -378,9 +393,14 @@ void __callfuncs(const int *q asm("a2"), unsigned short order asm("d2")) {
 	}
 }
 
-// just in case callfunc calls something which calls exit
+// exit() in an init or exit function ends its list, and fails the open if
+// it was the init list.  Anywhere else, a library has nothing to exit to.
 void exit(int x) {
-	__initFailed = x;
+	(void) x;
+	if (__exit_set)
+		__builtin_longjmp(__exit_buf, 1);
+	for (;;)
+		Wait(0);
 }
 
 /* The vectors.  Each keeps the arguments exec passes in registers, saves
