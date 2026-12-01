@@ -292,13 +292,16 @@ long __LibClose_c(struct Library *childLib asm("a6")) {
 
 	// forbid again
 	Forbid();
-	// unlink the instance from its opener's tc_TrapData, then free it
+	// unlink the instance from its opener's tc_TrapData, then free it.  One
+	// whose init failed was never linked, and the resident startups keep a
+	// raw a4 in tc_TrapData, which is no list to walk.
 	struct Task *task = (struct Task *)childLib->lib_Sum;
-	for (struct A4List **pp = (struct A4List **)&task->tc_TrapData; *pp; pp = &(*pp)->next)
-		if (*pp == &__a4List) {
-			*pp = __a4List.next;
-			break;
-		}
+	if (__a4List.code)
+		for (struct A4List **pp = (struct A4List **)&task->tc_TrapData; *pp; pp = &(*pp)->next)
+			if (*pp == &__a4List) {
+				*pp = __a4List.next;
+				break;
+			}
 	Remove((struct Node* )&childLib[1]);
 	FreeVec(((char* )childLib) - childLib->lib_NegSize);
 	return 1;
