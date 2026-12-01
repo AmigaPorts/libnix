@@ -112,10 +112,17 @@ char const *__ResolveSymbols(long *p asm("a0"), struct Library *childLib asm("a6
 void __callfuncs(const int *p asm("a2"), unsigned short prioo asm("d2"));
 
 // Run the functions of an init or exit list.  1 if one of them called
-// exit(): the rest of the list doesn't run.
+// exit().  An init list ends there; an exit list goes on with the next
+// priority, so that the teardown below it still runs.
 static long __callfuncs_catch(const int *p, unsigned short order) {
 	if (__builtin_setjmp(__exit_buf)) {
 		__exit_set = 0;
+		if (order != 0 && __cleanupflag != 0xffff) {
+			// __callfuncs runs the priority in __cleanupflag, then the
+			// next one above it
+			++__cleanupflag;
+			__callfuncs_catch(p, order);
+		}
 		return 1;
 	}
 	__exit_set = 1;
