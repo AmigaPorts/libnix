@@ -8,8 +8,7 @@
                     (l)->lh_TailPred = (struct Node *)&(l)->lh_Head)
 
 struct MsgPort *CreatePort(CONST_STRPTR name,LONG pri)
-{ APTR SysBase = *(APTR *)4L;
-  struct MsgPort *port = NULL;
+{ struct MsgPort *port = NULL;
   UBYTE portsig;
 
   if ((BYTE)(portsig=AllocSignal(-1)) >= 0) {

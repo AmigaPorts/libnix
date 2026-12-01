@@ -7,8 +7,7 @@
                     (l)->lh_TailPred = (struct Node *)&(l)->lh_Head)
 
 LONG TimeDelay(LONG unit,ULONG secs,ULONG microsecs)
-{ APTR SysBase = *(APTR *)4L;
-  struct PortIO {
+{ struct PortIO {
     struct timerequest treq;
     struct MsgPort     port;
   } *portio;

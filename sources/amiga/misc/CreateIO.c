@@ -5,8 +5,7 @@
 #include "stabs.h"
 
 struct IORequest *CreateExtIO(CONST struct MsgPort *port,LONG iosize)
-{ APTR SysBase = *(APTR *)4L;
-  struct IORequest *ioreq = NULL;
+{ struct IORequest *ioreq = NULL;
 
   if (port && (ioreq=AllocMem(iosize,MEMF_CLEAR|MEMF_PUBLIC))) {
     ioreq->io_Message.mn_Node.ln_Type = NT_REPLYMSG;
@@ -22,8 +21,7 @@ struct IOStdReq *CreateStdIO(CONST struct MsgPort *port)
 }
 
 VOID DeleteExtIO(struct IORequest *ioreq)
-{ APTR SysBase = *(APTR *)4L;
-  LONG i;
+{ LONG i;
 
   i = -1;
   ioreq->io_Message.mn_Node.ln_Type = i;
