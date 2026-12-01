@@ -11,8 +11,7 @@ STATIC int stub(struct Isrvstr *intr asm("a1"))
 }
 
 VOID AddTOF(struct Isrvstr *intr,LONG (*code)(APTR),APTR arg)
-{ APTR SysBase = *(APTR *)4L;
-
+{
   intr->Iptr  = intr;
   intr->code  = (APTR)stub;
   intr->ccode = (APTR)code;
@@ -21,7 +20,6 @@ VOID AddTOF(struct Isrvstr *intr,LONG (*code)(APTR),APTR arg)
 }
 
 VOID RemTOF(struct Isrvstr *intr)
-{ APTR SysBase = *(APTR *)4L;
-
+{
   RemIntServer(INTB_VERTB,(struct Interrupt *)intr);
 }

@@ -158,8 +158,7 @@ static void rx_open(struct rexx *rx, CONST struct RexxMsg *msg)
 }
 
 BOOL CheckRexxMsg(CONST struct RexxMsg *msg)
-{ APTR SysBase = *(APTR *)4L;
-  struct regs is = { .a0 = (APTR)msg };
+{ struct regs is = { .a0 = (APTR)msg };
   struct Library *base;
 
   /* the sender keeps the library open while its message is out */

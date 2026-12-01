@@ -22,8 +22,7 @@ static const struct newMemList MemTemplate = {
                     (l)->lh_TailPred = (struct Node *)&(l)->lh_Head)
 
 struct Task *CreateTask(STRPTR name, LONG pri, APTR initpc, ULONG stacksize)
-{ struct Library *SysBase = *(struct Library **)4L;
-  struct newMemList nml;
+{ struct newMemList nml;
   struct MemList *ml;
   struct Task *newtask;
   APTR task2;
@@ -49,7 +48,7 @@ struct Task *CreateTask(STRPTR name, LONG pri, APTR initpc, ULONG stacksize)
     NEWLIST(&newtask->tc_MemEntry);
     AddHead(&newtask->tc_MemEntry,&ml->ml_Node);
     task2=AddTask(newtask,initpc,0);
-    if (SysBase->lib_Version>36 && !task2) {
+    if (SysBase->LibNode.lib_Version>36 && !task2) {
       FreeEntry(ml); newtask = NULL;
     }
   }

@@ -62,8 +62,7 @@ static BOOL description(STRPTR *strp, struct InputEvent *ie)
 }
 
 struct InputEvent *InvertString(CONST_STRPTR str, CONST struct KeyMap *km)
-{ APTR SysBase = *(APTR *)4L;
-  struct InputEvent *chain = NULL, *ie;
+{ struct InputEvent *chain = NULL, *ie;
   STRPTR s = (STRPTR)str;
   LONG c;
 
