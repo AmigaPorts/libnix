@@ -71,6 +71,7 @@ TARGET_TESTS = \
 	stack \
 	strcmp \
 	strto \
+	strtod_end \
 	sysinfo \
 	vfprintf_test \
 	vfwprintf_test \
@@ -264,10 +265,14 @@ scanf_fmt_SRCS = $(sscanf_SRCS) $(addprefix ../sources/nix/stdio/,swscanf.c vsws
 
 scanf_int_SRCS = $(sscanf_SRCS) $(addprefix ../sources/nix/stdio/,swscanf.c vswscanf.c vfwscanf.c fgetwc.c ungetwc.c)
 
-scanf_round_SRCS = $(sscanf_SRCS) $(addprefix ../sources/math/stdlib/,strtod.c strtof.c strtold.c) \
+scanf_round_SRCS = $(sscanf_SRCS) $(addprefix ../sources/math/stdlib/,strtod.c strtof.c strtold.c __strtod_scan.c) \
 	../sources/math/stdio/ami_scanf_math.c ../sources/math/stdio/ami_printf_math.c
 scanf_round_LIBFLAGS = -DFULL_SPECIFIERS
 scanf_round_LIBS = -lm
+
+strtod_end_SRCS = $(scanf_round_SRCS) ../sources/math/stdlib/atof.c
+strtod_end_LIBFLAGS = -DFULL_SPECIFIERS
+strtod_end_LIBS = -lm
 
 stack_SRCS = ../sources/misc/swapstack.c
 

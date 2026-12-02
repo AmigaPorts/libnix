@@ -1,12 +1,13 @@
-#include <stdio.h>
+#include <stdlib.h>
+#include "strtod_scan.h"
 
 long double strtold(const char *nptr, char **endptr) {
 	long double a = 0.0L;
-	long n = 0;
-	sscanf(nptr, "%Lf%ln", &a, &n);
+	int neg;
+	const char *end = __strtod_scan(nptr, "Lf", &a, &neg);
 
 	if (endptr)
-		*endptr = (char*) nptr + n;
+		*endptr = (char*) end;
 
-	return a;
+	return neg ? -a : a;
 }
