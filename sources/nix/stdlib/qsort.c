@@ -22,9 +22,13 @@ void qsort
     b=nmemb-1;
     c=(a+b)/2; /* Middle element */
     for(;;)
-    { while((*compar)(&base2[size*c],&base2[size*a])>0) 
+    { /* The scans stop at the middle element without comparing it with
+       * itself: some comparators (gcc 6 has several) never return 0, so
+       * compar(x,x) cannot be trusted to end the scan there.
+       */
+      while(a!=c && (*compar)(&base2[size*c],&base2[size*a])>0)
         a++; /* Look for one >= middle */
-      while((*compar)(&base2[size*c],&base2[size*b])<0) 
+      while(b!=c && (*compar)(&base2[size*c],&base2[size*b])<0)
         b--; /* Look for one <= middle */
       if(a>=b)
         break; /* We found no pair */
