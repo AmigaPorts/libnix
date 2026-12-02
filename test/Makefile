@@ -57,6 +57,7 @@ TARGET_TESTS = \
 	printf_fmt \
 	printf_ld \
 	printf_s \
+	qsort \
 	rexxvars \
 	rint \
 	romtag \
@@ -272,6 +273,8 @@ stack_SRCS = ../sources/misc/swapstack.c
 
 strcmp_SRCS = ../sources/nix/string/strcmp.c
 strcmp_CFLAGS = -fno-builtin
+
+qsort_SRCS = ../sources/nix/stdlib/qsort.c
 
 strto_SRCS = $(addprefix ../sources/nix/stdlib/,strtol.c strtoul.c strtoll.c strtoull.c wcstol.c)
 strto_CFLAGS = -fno-builtin
