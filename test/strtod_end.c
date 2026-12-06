@@ -5,6 +5,7 @@
    "100ergs" matching failure.  Prints what fails; the exit code is the
    number of failures.  */
 
+#include <errno.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -39,6 +40,28 @@ static void check(const char *s, double want, int end)
     report("strtof", s, f, e2 - s, want, end);
   if (!same(l, want) || e3 - s != end)
     report("strtold", s, l, e3 - s, want, end);
+}
+
+/* Which of strtof(), strtod() and strtold(), as the bits 1, 2 and 4, set
+   errno to ERANGE.  */
+static void check_range(const char *s, int want)
+{
+  int got = 0;
+
+  errno = 0;
+  strtof(s, NULL);
+  got |= errno == ERANGE ? 1 : 0;
+  errno = 0;
+  strtod(s, NULL);
+  got |= errno == ERANGE ? 2 : 0;
+  errno = 0;
+  strtold(s, NULL);
+  got |= errno == ERANGE ? 4 : 0;
+  if (got != want)
+    {
+      printf("FAIL: ERANGE of \"%s\": %d, want %d\n", s, got, want);
+      failures++;
+    }
 }
 
 int main(void)
@@ -86,6 +109,22 @@ int main(void)
   check("nan()x", NAN, 5);
   check("nan(", NAN, 3);
   check("nan(1 2)", NAN, 3);
+
+  check_range("0", 0);
+  check_range("0e99999", 0);
+  check_range("1e30", 0);
+  check_range("inf", 0);
+  check_range("nan", 0);
+  check_range("3.4028235e38", 0);
+  check_range("3.4028236e38", 1);
+  check_range("1e-46", 1);
+  check_range("-1e39", 1);
+  check_range("1.7976931348623157e308", 1);
+  check_range("1.7976931348623159e308", 3);
+  check_range("0x1p1024", 3);
+  check_range("2e-324", 3);
+  check_range("1e5000", 7);
+  check_range("1e-5000", 7);
 
   if (atof("1e+") != 1.0 || atof("  -2.5e") != -2.5)
     {

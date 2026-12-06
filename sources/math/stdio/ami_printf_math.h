@@ -311,8 +311,9 @@ int __LDL_mul_16_add(LDL *x, int digit);
  * not (e.g. after a sequence of __LDL_mul_10_add calls that left the
  * integer bit below b95), shift left until b95 is set and reduce the
  * exponent by the shift amount.  A zero mantissa is left as zero.
+ * Returns the highest bit that was set, or 0.
  */
-void __LDL_normalize(LDL *x);
+int __LDL_normalize(LDL *x);
 
 /* Convert to double. */
 double __ldl_to_double(const LDL *lv);

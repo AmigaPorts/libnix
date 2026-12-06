@@ -140,20 +140,21 @@ int __LDL_mul_16_add(LDL *x, int digit)
  * Precondition: x->l.exp == 0 (the accumulator's initial state).  If
  * x is already normalized (high != 0, bit 31 set), this is a no-op
  * except for setting exp. */
-void __LDL_normalize(LDL *x)
+int __LDL_normalize(LDL *x)
 {
 	unsigned long hi = x->l.high;
 	unsigned long mid = x->l.middle;
 	unsigned long lo = x->l.low;
-	int n;
+	int n, top;
 
 	if (hi == 0 && mid == 0 && lo == 0) {
 		x->l.exp = 16383;
-		return;
+		return 0;
 	}
 
 	if (hi != 0) {
 		n = __builtin_clz(hi);
+		top = 95;
 		if (n > 0) {
 			x->l.high = (hi << n) | (mid >> (32 - n));
 			x->l.middle = (mid << n) | (lo >> (32 - n));
@@ -161,17 +162,20 @@ void __LDL_normalize(LDL *x)
 		}
 	} else if (mid != 0) {
 		n = __builtin_clz(mid);
+		top = 63;
 		x->l.high = (mid << n) | (n ? lo >> (32 - n) : 0);
 		x->l.middle = (lo << n);
 		x->l.low = 0;
 	} else {
 		n = __builtin_clz(lo);
+		top = 31;
 		x->l.high = (lo << n);
 		x->l.middle = 0;
 		x->l.low = 0;
 	}
 
 	x->l.exp = 16383;
+	return top - n;
 }
 
 void __ldl_round_float(LDL *lv)

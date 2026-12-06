@@ -4,7 +4,7 @@
 double strtod(const char *nptr, char **endptr) {
 	double a = 0.0;
 	int neg;
-	const char *end = __strtod_scan(nptr, "lf", &a, &neg);
+	const char *end = __strtod_scan(nptr, 'd', &a, &neg);
 
 	if (endptr)
 		*endptr = (char*) end;
