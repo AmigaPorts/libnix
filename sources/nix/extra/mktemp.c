@@ -22,7 +22,7 @@ char *mktemp(char *buf) {
 				return buf;
 			}
 		}
-		*c = 0;
+		*buf = 0;
 	}
 
 	return buf;
