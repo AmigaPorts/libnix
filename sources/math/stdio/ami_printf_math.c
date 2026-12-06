@@ -237,6 +237,50 @@ static inline void mult16_32(unsigned short *to, unsigned short *a, unsigned sho
  * resulting 6 x 32-bit limbs or 10 x 16-bit limbs seamlessly overlay, allowing
  * identical unpacking into the r0..r9 registers for normalization and rounding.
  */
+/* Multiply a normalized power-of-two significand by B.  __LDL_mul keeps
+ * 80 significant bits and clears the low 16 bits, so reproduce that rounding
+ * here instead of doing the 96x96 multiply. */
+static LDL __LDL_mul_pow2(LDL b, int exp_a)
+{
+    unsigned int m4, m3, m2, m1, m0;
+    unsigned int guard, sticky;
+    int exp;
+    LDL r;
+
+    if ((b.l.high | b.l.middle | b.l.low) == 0)
+        return b;
+
+    m4 = b.l.high >> 16;
+    m3 = b.l.high & 0xFFFFu;
+    m2 = b.l.middle >> 16;
+    m1 = b.l.middle & 0xFFFFu;
+    m0 = b.l.low >> 16;
+    guard = (b.l.low >> 15) & 1u;
+    sticky = (b.l.low & 0x7FFFu) != 0;
+    exp = exp_a + b.l.exp - 16383;
+
+    if (guard && (sticky || (m0 & 1u))) {
+        if (++m0 == 0) {
+            if (++m1 == 0) {
+                if (++m2 == 0) {
+                    if (++m3 == 0) {
+                        if (++m4 == 0) {
+                            m4 = 0x8000u;
+                            ++exp;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    r.l.exp = exp;
+    r.l.high = (m4 << 16) | m3;
+    r.l.middle = (m2 << 16) | m1;
+    r.l.low = m0 << 16;
+    return r;
+}
+
 LDL __LDL_mul(LDL a, LDL b)
 {
     int exp_a, exp_b, exp_r;
@@ -261,6 +305,11 @@ LDL __LDL_mul(LDL a, LDL b)
         return a;
     if (b.l.high == 0 && b.l.middle == 0 && b.l.low == 0)
         return b;
+
+    /* A normalized power of two is exactly 1.0 in the running significand;
+     * scaling only changes the exponent of the table entry. */
+    if (a.l.high == 0x80000000UL && a.l.middle == 0 && a.l.low == 0)
+        return __LDL_mul_pow2(b, a.l.exp);
 
     exp_a = a.l.exp - 16383;
     exp_b = b.l.exp - 16383;
