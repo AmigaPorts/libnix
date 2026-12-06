@@ -17,6 +17,11 @@ int access(const char *name, int mode) {
 		UnLock(lock);
 		return 0;
 	} else {
+		/* a file opened with MODE_NEWFILE holds an exclusive lock: it
+		   exists even though it cannot be locked now.  mktemp() relies
+		   on this to skip the name of a temporary file still open. */
+		if (mode == F_OK && IoErr() == ERROR_OBJECT_IN_USE)
+			return 0;
 		__seterrno();
 		return -1;
 	}
