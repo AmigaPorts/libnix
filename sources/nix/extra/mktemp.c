@@ -11,12 +11,12 @@ char *mktemp(char *buf) {
 	}
 	--c;
 
-	while (*--c == 'X') {
-		*c = pid % 10 + '0';
+	while (c > buf && c[-1] == 'X') {
+		*--c = pid % 10 + '0';
 		pid /= 10;
 	}
 
-	if (++c, *c) {
+	if (*c) {
 		for (*c = 'A'; *c <= 'Z'; (*c)++) {
 			if (access(buf, 0)) {
 				return buf;
