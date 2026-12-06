@@ -51,6 +51,7 @@ TARGET_TESTS = \
 	math_errno \
 	mathfp \
 	memset \
+	mktemp \
 	multibyte \
 	popen \
 	printf \
@@ -216,6 +217,8 @@ mathfp_LIBS = -lm
 
 memset_SRCS = ../sources/nix/string/memset.c
 memset_CFLAGS = -fno-builtin
+
+mktemp_SRCS = $(addprefix ../sources/nix/extra/,mktemp.c access.c)
 
 # libm builds the printf family with float formatting.
 printf_SRCS = ../sources/nix/stdio/__vfprintf_total_size.c ../sources/nix/stdio/vsprintf.c ../sources/math/stdio/ami_printf_math.c
