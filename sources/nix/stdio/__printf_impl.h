@@ -580,6 +580,7 @@ int PRINTF_FN(FILE *stream, const TCHAR *format, va_list args) {
 				work_float_t ld_val; /* working precision     */
 				int is_ld = (subtype == CX_L);
 				short exponent = 0; /* power of ten          */
+				int tie_unit = 0; /* power of ten of a tie */
 				TCHAR sign = 0;
 				const TCHAR *infnan = 0;
 				TCHAR pad = ((flags & ZEROPADFLAG) && !(flags & LALIGNFLAG)) ? CX_0 : CX_space;
@@ -632,6 +633,7 @@ int PRINTF_FN(FILE *stream, const TCHAR *format, va_list args) {
 							if (bit_exp < 0)
 								normalized_exp = -normalized_exp;
 						}
+						tie_unit = __LDL_tie_unit(&ld_val);
 						/* Use pow10_ld() for accurate initial scaling */
 						ld_val = pow10_ld(ld_val, -normalized_exp);
 
@@ -754,12 +756,9 @@ int PRINTF_FN(FILE *stream, const TCHAR *format, va_list args) {
 								buffer[pos] = CX_0 + __LDL_mul_10_extract(&ld_val);
 							}
 							/* Perform rounding */
-							if (rounds && __LDL_cmp_5(&ld_val) >= 0) {
+							if (rounds && __LDL_rounds_up(&ld_val, buffer[pos - 1], exponent - (pos - 1) == tie_unit)) {
 								int tpos = pos - 1;
 								do { // while (0);
-									// even number
-									if (0 == (buffer[tpos] & 1) && __LDL_cmp_5U(&ld_val) <= 0)
-										break;
 									while (tpos > 0) {
 										if (++buffer[tpos] <= CX_9)
 											break;
