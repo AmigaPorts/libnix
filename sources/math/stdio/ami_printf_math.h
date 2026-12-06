@@ -218,18 +218,6 @@ static inline int __LDL_cmp_10(const LDL *a) {
 	return __LDL_cmp_const(a, 0x4002, 0xA0000000UL, 0x00000000UL, 0x00000000UL);
 }
 
-/* Compare against 5.0, with a sub-LSB epsilon that absorbs the truncation
- * drift accumulated by the multiply/scaling steps.  The threshold is
- * 0x9FFFFFFF_FFFF0000_00000000 instead of the exact 0xA0000000_00000000_00000000,
- * so exact half-way ties still round up.
- */
-static inline int __LDL_cmp_5(const LDL *a) {
-	return __LDL_cmp_const(a, 0x4001, 0x9fffffffUL, 0xffffff00UL, 0x00000000UL);
-}
-static inline int __LDL_cmp_5U(const LDL *a) {
-	return __LDL_cmp_const(a, 0x4001, 0xA0000000UL, 0x00000000UL, 0x00000000UL);
-}
-
 /* Compare against 1.0:
  *   biased exp 0x3FFF (2^0), 96-bit mantissa 0x80000000 00000000 00000000
  */
@@ -259,14 +247,14 @@ LDL __LDL_from_double(double d);
  * the 96-bit LDL are always zero after the shift. */
 LDL __LDL_from_long_double(long double ld);
 
-/* Full 96x96 -> 192-bit mantissa multiply, normalize to integer-bit-at-95,
- * add unbiased exponents, round to nearest-even at the 96-bit boundary.
+/* Multiply, rounding to nearest even at 80 bits.  It reads only the upper 80
+ * bits of both mantissas, and leaves the lower 16 of the result 0.
  * Inputs are assumed normal and signless; zero is handled; no subnormal or
  * overflow generation.
  *
- * Cannot use the FPU: the FPU only does 80-bit extended, and the point of
- * the 96-bit working format is to keep enough precision for the extraction
- * chain not to drift by a few ULPs at the last digit. */
+ * Cannot use the FPU, whose mantissas only have 64 bits: the point of the
+ * working format is to keep enough precision for the extraction chain not to
+ * drift by a few ULPs at the last digit. */
 LDL __LDL_mul(LDL a, LDL b);
 
 /* Fast multiply by 10 using the identity 10 = 8 + 2 = (1 + 1/4) * 8,
@@ -277,6 +265,15 @@ void __LDL_mul_10(LDL *x);
  * Returns the digit [0..9]; x is updated to the fractional remainder,
  * renormalized so the integer bit is at position 95 of the mantissa. */
 int __LDL_mul_10_extract(LDL *x);
+
+/* The unit for which x, a double or long double that is not 0, is an odd
+ * multiple of 5 * 10^unit, so that dropping its digits from 10^unit down is a
+ * tie.  INT_MAX if there is none. */
+int __LDL_tie_unit(const LDL *x);
+
+/* Whether the last digit kept of a number rounds up, given the rest of it, from
+ * 0 to 10.  A tie rounds to even; rest would be 5 then, but is not exact. */
+int __LDL_rounds_up(const LDL *rest, int last, int tie);
 
 /* Compute 10^n in the 96-bit working format by decomposing |n| into bits
  * and multiplying by the corresponding precomputed 10^(2^bit) table entry.

@@ -605,6 +605,38 @@ int __LDL_mul_10_extract(LDL *x)
 	return (int) z;
 }
 
+int __LDL_tie_unit(const LDL *x)
+{
+	/* x->l.low is 0 in a double or long double */
+	unsigned long long m = (unsigned long long) x->l.high << 32 | x->l.middle;
+	unsigned long low = x->l.middle;
+	int unit = (int) x->l.exp - 16383 - 63;
+	int n;
+
+	if (low == 0) {
+		low = x->l.high;
+		unit += 32;
+	}
+	unit += 31 - __builtin_clz(low & -low);
+
+	/* x is an odd number times 2^unit: it must also be a multiple of 5^(unit + 1).
+	 * m is a multiple of 5 if m / 5 modulo 2^64 is no more than (2^64 - 1) / 5. */
+	for (n = unit; n >= 0; n--) {
+		m *= 0xCCCCCCCCCCCCCCCDULL;
+		if (m > 0x3333333333333333ULL)
+			return INT_MAX;
+	}
+	return unit;
+}
+
+int __LDL_rounds_up(const LDL *rest, int last, int tie)
+{
+	if (tie)
+		return last & 1;
+	/* 5.0 is 0xA0000000 at 2^2. */
+	return rest->l.exp > 0x4001 || (rest->l.exp == 0x4001 && rest->l.high >= 0xA0000000UL);
+}
+
 LDL pow10_ld(LDL result, int n)
 {
 	/* 10^(2^bit) - 96-bit mantissa, round-to-nearest-even. */
