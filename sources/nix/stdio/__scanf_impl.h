@@ -367,9 +367,14 @@ if (!ignore)
 				break;
 			}
 #ifdef FULL_SPECIFIERS
+			case CX_a:
+			case CX_A:
 			case CX_e:
+			case CX_E:
 			case CX_f:
-			case CX_g: {
+			case CX_F:
+			case CX_g:
+			case CX_G: {
 			    LDL lv = { .l = { 0, 0, 0, 0 } };
 			    int frac_digits = 0;   /* fractional digits accumulated into lv */
 			    int min = 0, mine = 0;

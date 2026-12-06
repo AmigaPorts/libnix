@@ -35,6 +35,19 @@ static void check_f(const char *s, float want)
     }
 }
 
+/* Every float conversion reads every form of a float.  */
+static void check_conv(const char *format)
+{
+  float f = -1;
+  int n = -1;
+
+  if (sscanf("1.5e1", format, &f, &n) != 1 || f != 15 || n != 5)
+    {
+      printf("FAIL: sscanf(\"1.5e1\", \"%s\") = %a, %d chars\n", format, (double) f, n);
+      failures++;
+    }
+}
+
 int main(void)
 {
   long double ld = strtold("0x1.000000000000000000000008p0", NULL);
@@ -64,5 +77,14 @@ int main(void)
   check_f("1e-45", 0x1p-149f);
   check_f("3.4028235e38", 0x1.fffffep127f);
   check_f("0.1", 0x1.99999ap-4f);
+
+  check_conv("%a%n");
+  check_conv("%A%n");
+  check_conv("%e%n");
+  check_conv("%E%n");
+  check_conv("%f%n");
+  check_conv("%F%n");
+  check_conv("%g%n");
+  check_conv("%G%n");
   return failures;
 }
