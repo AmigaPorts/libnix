@@ -137,21 +137,31 @@ LDL __LDL_from_long_double(long double ld)
  * 32-bit limb multiplication with 64-bit accumulation.
  * Designed for architectures with fast 32x32->64bit hardware multipliers.
  */
-static inline void mult32_64(unsigned int *to, unsigned int *a, unsigned int *b, unsigned short len) {
-    unsigned int *a_ptr = a + len;
-    unsigned int *b_ptr = b + len;
-    unsigned int *to_ptr = to + (2 * len);
-
+static inline void mult32_64(unsigned int *to,
+        const unsigned int *a, unsigned short a_len,
+        const unsigned int *b, unsigned short b_len) {
+    const unsigned int *a_ptr;
+    const unsigned int *b_ptr;
+    const unsigned int *src_b;
+    unsigned int *to_ptr = to + a_len + b_len;
     unsigned int *dst;
-    unsigned int *src_b;
     unsigned long long carry;
+
+    /* Run the shorter operand in the outer loop. */
+    if (a_len > b_len) {
+        const unsigned int *tmp = a; a = b; b = tmp;
+        unsigned short t = a_len; a_len = b_len; b_len = t;
+    }
+
+    a_ptr = a + a_len;
+    b_ptr = b + b_len;
 
     // --- First Row (i = 0): Initialize the destination array from the back ---
     unsigned long long val_a = *(--a_ptr);
     src_b = b_ptr;
     carry = 0;
     dst = to_ptr;
-    for (int j = 0; j < len; j++) {
+    for (int j = 0; j < b_len; j++) {
         unsigned long long sum = val_a * (*(--src_b)) + carry;
         *(--dst) = (unsigned int)(sum & 0xFFFFFFFFu);
         carry = sum >> 32;
@@ -164,13 +174,13 @@ static inline void mult32_64(unsigned int *to, unsigned int *a, unsigned int *b,
     }
 
     // --- Subsequent Rows: Accumulate values row by row (moving backwards) ---
-    for (int i = 1; i < len; i++) {
+    for (int i = 1; i < a_len; i++) {
         val_a = *(--a_ptr);
         src_b = b_ptr;
         dst = to_ptr - i;
         carry = 0;
 
-        for (int j = 0; j < len; j++) {
+        for (int j = 0; j < b_len; j++) {
             unsigned long long sum = val_a * (*(--src_b)) + *(--dst) + carry;
             *dst = (unsigned int)(sum & 0xFFFFFFFFu);
             carry = sum >> 32;
@@ -181,21 +191,31 @@ static inline void mult32_64(unsigned int *to, unsigned int *a, unsigned int *b,
 }
 #else
 /* Helper function compiled alongside or defined above */
-static inline void mult16_32(unsigned short *to, unsigned short *a, unsigned short *b, unsigned short len) {
-    unsigned short *a_ptr = a + len;
-    unsigned short *b_ptr = b + len;
-    unsigned short *to_ptr = to + (2 * len);
-
+static inline void mult16_32(unsigned short *to,
+        const unsigned short *a, unsigned short a_len,
+        const unsigned short *b, unsigned short b_len) {
+    const unsigned short *a_ptr;
+    const unsigned short *b_ptr;
+    const unsigned short *src_b;
+    unsigned short *to_ptr = to + a_len + b_len;
     unsigned short *dst;
-    unsigned short *src_b;
     unsigned int carry;
+
+    /* Run the shorter operand in the outer loop. */
+    if (a_len > b_len) {
+        const unsigned short *tmp = a; a = b; b = tmp;
+        unsigned short t = a_len; a_len = b_len; b_len = t;
+    }
+
+    a_ptr = a + a_len;
+    b_ptr = b + b_len;
 
     // --- First Row (i = 0): Initialize the destination array from the back ---
     unsigned int val_a = *(--a_ptr);
     src_b = b_ptr;
     carry = 0;
     dst = to_ptr;
-    for (int j = 0; j < len; j++) {
+    for (int j = 0; j < b_len; j++) {
         unsigned int sum = val_a * (*(--src_b)) + carry;
         *(--dst) = (unsigned short)(sum & 0xFFFFu);
         carry = sum >> 16;
@@ -208,13 +228,13 @@ static inline void mult16_32(unsigned short *to, unsigned short *a, unsigned sho
     }
 
     // --- Subsequent Rows: Accumulate values row by row (moving backwards) ---
-    for (int i = 1; i < len; i++) {
+    for (int i = 1; i < a_len; i++) {
         val_a = *(--a_ptr);
         src_b = b_ptr;
         dst = to_ptr - i;
         carry = 0;
 
-        for (int j = 0; j < len; j++) {
+        for (int j = 0; j < b_len; j++) {
             unsigned int sum = val_a * (*(--src_b)) + *(--dst) + carry;
             *dst = (unsigned short)(sum & 0xFFFFu);
             carry = sum >> 16;
@@ -324,14 +344,41 @@ LDL __LDL_mul(LDL a, LDL b)
      * Perform the 3x3 limb loop multiplication (96-bit x 96-bit layout).
      * Generates 6 x 32-bit limbs in res.longs.
      */
-    mult32_64(res.longs, (unsigned int *)a.i.dword, (unsigned int *)b.i.dword, 3);
+    if (a.l.low == 0) {
+        if (a.l.middle == 0) {
+            res.longs[4] = 0;
+            res.longs[5] = 0;
+            mult32_64(res.longs, (const unsigned int *)a.i.dword, 1,
+                       (const unsigned int *)b.i.dword, 3);
+        } else {
+            res.longs[5] = 0;
+            mult32_64(res.longs, (const unsigned int *)a.i.dword, 2,
+                       (const unsigned int *)b.i.dword, 3);
+        }
+    } else {
+        mult32_64(res.longs, (const unsigned int *)a.i.dword, 3,
+                   (const unsigned int *)b.i.dword, 3);
+    }
 #else
     /*
      * Fallback for 16-bit multipliers (68000, 68010, or generic architectures).
      * Perform the 5x5 limb loop multiplication (80-bit x 80-bit layout).
      * Generates 10 x 16-bit limbs in res.words.
      */
-    mult16_32(res.words, a.s.word, b.s.word, 5);
+    if (a.l.low == 0) {
+        if (a.l.middle == 0) {
+            res.words[7] = res.words[8] = res.words[9] = 0;
+            mult16_32(res.words, a.s.word, 2, b.s.word, 5);
+        } else if ((a.l.middle & 0xFFFFUL) == 0) {
+            res.words[8] = res.words[9] = 0;
+            mult16_32(res.words, a.s.word, 3, b.s.word, 5);
+        } else {
+            res.words[9] = 0;
+            mult16_32(res.words, a.s.word, 4, b.s.word, 5);
+        }
+    } else {
+        mult16_32(res.words, a.s.word, 5, b.s.word, 5);
+    }
 #endif
 
     /*
