@@ -16,8 +16,8 @@ Each test prints `PASS: <test>` or `FAIL: <test>` followed by its output,
 and the run ends with the number of failures. Each test runs in the build
 directory, where it may create files. Under volamos, `-V` and `--cwd` make it
 the program's current directory too: volamos's own default, `SYS:`, is
-shared by all its runs, and `popen` and `system` start themselves from their
-current directory.
+shared by all its runs, and `popen`, `spawn` and `system` start themselves from
+their current directory.
 
 A test is `<test>.c`, linked ahead of the installed libraries with the
 library sources it lists in `<test>_SRCS`, so it tests the sources here,
