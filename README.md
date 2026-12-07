@@ -32,7 +32,7 @@ It builds in the current directory. For a build directory of its own, run make t
 | `PREFIX` | `/opt/amiga` | where the toolchain is installed, and where `install` puts the libraries |
 | `SFDC` | `sfdc` | the sfdc to run |
 | `SFD_DIR` | `$(PREFIX)/m68k-amigaos/ndk/lib/sfd` | the directory of the NDK's SFD files |
-| `CFLAGS` | `-Os -fomit-frame-pointer` | the toolchain adds `-DIXPATHS`, for Unix paths in the file functions |
+| `CFLAGS` | `-Os -fomit-frame-pointer` | the toolchain adds `-DIXPATHS`, for Unix paths in the file functions and in the command names of `system()`, `popen()` and the `exec` functions |
 | `WERROR` | `-Werror` with gcc 16 or later | `WERROR=` keeps warnings as warnings |
 | `FAST_MATH` | empty | `FAST_MATH=-ffast-math` builds the math functions with it, which breaks NaN, infinities and signed zeros |
 

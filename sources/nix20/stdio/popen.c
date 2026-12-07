@@ -6,6 +6,7 @@
 #include <proto/exec.h>
 #include <errno.h>
 #include <stdlib.h>
+#include "amigapath.h"
 #include "stabs.h"
 #include "stdio.h"
 
@@ -87,15 +88,23 @@ FILE *popen(const char *command, const char *type) {
 		else if ((other = Open((CONST_STRPTR)"*", MODE_NEWFILE)) == 0)
 			other = Open((CONST_STRPTR)"NIL:", MODE_NEWFILE);
 		if (other) {
+			char *line = __amigacommand(command);
+			LONG started = -1;
+
 			/* On success the command's process closes end and other.  */
-			if (SystemTags((CONST_STRPTR)command,
-					SYS_Input, reading ? other : end,
-					SYS_Output, reading ? end : other,
-					SYS_Asynch, TRUE,
-					SYS_UserShell, TRUE,
-					NP_ExitCode, (ULONG)child_exit,
-					NP_ExitData, (ULONG)c,
-					TAG_END) != -1) {
+			if (line) {
+				started = SystemTags((CONST_STRPTR)line,
+						SYS_Input, reading ? other : end,
+						SYS_Output, reading ? end : other,
+						SYS_Asynch, TRUE,
+						SYS_UserShell, TRUE,
+						NP_ExitCode, (ULONG)child_exit,
+						NP_ExitData, (ULONG)c,
+						TAG_END);
+				if (line != command)
+					free(line);
+			}
+			if (started != -1) {
 				c->fp = fp;
 				c->next = children;
 				children = c;

@@ -4,19 +4,30 @@
 #include <proto/dos.h>
 #include <errno.h>
 #include <string.h>
+#include "amigapath.h"
 
 int system(const char *string) {
+	char *line;
+	int rc;
+
 	if (string == NULL) {
 		errno = EINVAL;
+		return -1;
+	}
+	if ((line = __amigacommand(string)) == NULL) {
+		errno = ENOMEM;
 		return -1;
 	}
 #ifndef __KICK13__
 	if (((struct Library*) DOSBase)->lib_Version >= 36) {
 		static struct TagItem notags[] = { { TAG_END, 0 } };
-		return SystemTagList((CONST_STRPTR )string, notags);
+		rc = SystemTagList((CONST_STRPTR )line, notags);
 	} else
 #endif
-		return (int) ~Execute((STRPTR )string, Input(), Output());
+		rc = (int) ~Execute((STRPTR )line, Input(), Output());
+	if (line != string)
+		free(line);
+	return rc;
 }
 #if 0
 int execvp(const char *file, char *const argv[]) {
