@@ -36,19 +36,6 @@ int execvp(const char *file, char *const argv[]) {
 #endif
 asm(".globl _execvp; _execvp = _execv");
 
-/* Writes s at p in double quotes, as the shell and ReadArgs() read it, and
-   returns the end.  */
-static char *quote(char *p, const char *s) {
-	*p++ = '"';
-	for (; *s; s++) {
-		if (*s == '"' || *s == '*')
-			*p++ = '*';
-		*p++ = *s;
-	}
-	*p++ = '"';
-	return p;
-}
-
 int execv(const char *path, char *const argv[]) {
 	char *const *arg;
 	char *cmd, *p;
@@ -62,10 +49,10 @@ int execv(const char *path, char *const argv[]) {
 		return -1;
 	}
 
-	p = strpbrk(path, " \t\"*") ? quote(cmd, path) : stpcpy(cmd, path);
+	p = strpbrk(path, " \t\"*") ? __amigaquote(cmd, path) : stpcpy(cmd, path);
 	for (arg = *argv ? argv + 1 : argv; *arg; arg++) {
 		*p++ = ' ';
-		p = quote(p, *arg);
+		p = __amigaquote(p, *arg);
 	}
 	*p = '\0';
 

@@ -68,6 +68,7 @@ TARGET_TESTS = \
 	scanf_round \
 	shared_init \
 	sock_dup \
+	spawn \
 	sscanf \
 	stack \
 	strcmp \
@@ -102,7 +103,7 @@ LIBRARY_TESTS = libnix4
 SHARED_TESTS = shared_init
 
 # Start commands through PIPE: and by AmigaDOS paths, only under volamos.
-COMMAND_TESTS = popen system
+COMMAND_TESTS = popen spawn system
 
 # volamos runs the CPU and FPU the tests are built for, as
 # baseboards/volamos.exp in m68k-amigaos-gcc does for check-c.
@@ -294,7 +295,7 @@ strto_CFLAGS = -fno-builtin
 sysinfo_SRCS = ../sources/nix20/misc/uname.c ../sources/nix/extra/getpid.c ../sources/nix20/stdlib/kill.c ../sources/nix/extra/sysconf.c
 
 # Unix paths, which the toolchain builds libnix with.
-system_SRCS = ../sources/nix20/extra/system.c ../sources/nix20/stdio/popen.c $(addprefix ../sources/nix/extra/,__amigacommand.c __amigapath.c)
+system_SRCS = ../sources/nix20/extra/system.c ../sources/nix20/stdio/popen.c $(addprefix ../sources/nix/extra/,__amigacommand.c __amigapath.c __amigaquote.c)
 system_LIBFLAGS = -DIXPATHS
 
 wmemset_SRCS = ../sources/nix/string/wmemset.c
@@ -304,6 +305,10 @@ wprintf_LIBFLAGS = -DFULL_SPECIFIERS
 wprintf_LIBS = -lm
 
 popen_SRCS = ../sources/nix20/stdio/popen.c
+
+spawn_SRCS = ../sources/nix20/extra/posix_spawn.c ../sources/nix20/stdio/__initstdio.c \
+	../sources/nix/extra/__amigaquote.c
+spawn_LIBFLAGS = -DIXPATHS
 
 setlocale_threads_LIBS = -lpthread -lm
 

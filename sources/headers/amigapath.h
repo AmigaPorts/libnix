@@ -13,6 +13,9 @@ char *__amigapath_into(const char *path, char *buf);
    needs rewriting, else a copy to free(), or NULL when out of memory.  */
 char *__amigacommand_dup(const char *command);
 
+/* Write s to p in double quotes, see sources/nix/extra/__amigaquote.c.  */
+char *__amigaquote(char *p, const char *s);
+
 #ifdef IXPATHS
 /* Convert into the caller's stack frame: reentrant, and the result lives as
    long as the caller, so it can be handed to dos.library or to another

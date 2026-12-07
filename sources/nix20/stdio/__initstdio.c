@@ -223,6 +223,12 @@ void __initstdio(void) {
 }
 
 
+/* Closes a file handle.  posix_spawn() replaces it, to leave a handle that a
+   child still uses to the child.  */
+__attribute__((weak)) LONG __closefh(BPTR fh asm("d1")) {
+	return Close(fh);
+}
+
 /**
  * Close the file descriptor d.  dup() and dup2() copy a descriptor, and its
  * copies share its handle: the last one to close closes it.  The descriptor
@@ -259,7 +265,7 @@ int close(int d) {
 
 	/* Close() waits for the handler, so it runs outside the lock: no
 	   descriptor leads to the handle any more */
-	if (fh && !Close(fh)) {
+	if (fh && !__closefh(fh)) {
 #ifndef __KICK13__
 		__seterrno();
 		r = EOF;
@@ -327,7 +333,7 @@ void __exitstdio(void) {
 //	free(__stdfiledes); // freed by __exitmalloc
 
 	if (stderrdes)
-		Close(stderrdes);
+		__closefh(stderrdes);
 }
 
 ADD2INIT(__initstdio, -30);
