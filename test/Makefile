@@ -74,6 +74,7 @@ TARGET_TESTS = \
 	strto \
 	strtod_end \
 	sysinfo \
+	system \
 	vfprintf_test \
 	vfwprintf_test \
 	wmemset \
@@ -85,7 +86,7 @@ THREAD_TESTS = \
 	cxa-dtors \
 	setlocale_threads
 THREAD_MODEL := $(shell $(CROSS_CC) -v 2>&1 | sed -n 's/^Thread model: //p')
-RUN_TESTS = $(filter-out $(if $(findstring volamos,$(SIM)),,$(LIBRARY_TESTS) $(SHARED_TESTS)),$(TARGET_TESTS)) \
+RUN_TESTS = $(filter-out $(if $(findstring volamos,$(SIM)),,$(LIBRARY_TESTS) $(SHARED_TESTS) $(COMMAND_TESTS)),$(TARGET_TESTS)) \
 	$(if $(filter-out single,$(THREAD_MODEL)),$(THREAD_TESTS))
 
 # Need a TCP/IP stack, which volamos has with --net; they skip themselves
@@ -99,6 +100,9 @@ LIBRARY_TESTS = libnix4
 
 # Run on shared libraries built here in $(O)/<test>-libs, only under volamos.
 SHARED_TESTS = shared_init
+
+# Start commands through PIPE: and by AmigaDOS paths, only under volamos.
+COMMAND_TESTS = popen system
 
 # volamos runs the CPU and FPU the tests are built for, as
 # baseboards/volamos.exp in m68k-amigaos-gcc does for check-c.
@@ -289,6 +293,10 @@ strto_CFLAGS = -fno-builtin
 
 sysinfo_SRCS = ../sources/nix20/misc/uname.c ../sources/nix/extra/getpid.c ../sources/nix20/stdlib/kill.c ../sources/nix/extra/sysconf.c
 
+# Unix paths, which the toolchain builds libnix with.
+system_SRCS = ../sources/nix20/extra/system.c ../sources/nix20/stdio/popen.c $(addprefix ../sources/nix/extra/,__amigacommand.c __amigapath.c)
+system_LIBFLAGS = -DIXPATHS
+
 wmemset_SRCS = ../sources/nix/string/wmemset.c
 
 wprintf_SRCS = $(addprefix ../sources/nix/stdio/,__vfwprintf_total_size.c vswprintf.c vfwprintf.c wprintf.c) ../sources/math/stdio/ami_printf_math.c
@@ -373,7 +381,7 @@ check-target: $(addprefix $(O)/,$(RUN_TESTS))
 # Host tests. -iquote is searched for "quoted" includes only, so libnix's own
 # stdio.h/string.h in sources/headers do not shadow the system ones.
 
-$(O)/host/amigapath: amigapath.c ../sources/nix/extra/__amigapath.c ../sources/headers/amigapath.h stabs.h
+$(O)/host/amigapath: amigapath.c ../sources/nix/extra/__amigapath.c ../sources/nix/extra/__amigacommand.c ../sources/headers/amigapath.h stabs.h
 	@mkdir -p $(@D)
 	$(Q)$(CC) $(CFLAGS) -iquote . -iquote ../sources/headers -o $@ amigapath.c
 

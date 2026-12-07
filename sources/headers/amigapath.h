@@ -8,6 +8,11 @@
    to buf, which must hold strlen(path) + 5 bytes.  */
 char *__amigapath_into(const char *path, char *buf);
 
+/* The same for the command name that starts a command line, see
+   sources/nix/extra/__amigacommand.c.  Returns command itself when nothing
+   needs rewriting, else a copy to free(), or NULL when out of memory.  */
+char *__amigacommand_dup(const char *command);
+
 #ifdef IXPATHS
 /* Convert into the caller's stack frame: reentrant, and the result lives as
    long as the caller, so it can be handed to dos.library or to another
@@ -15,9 +20,11 @@ char *__amigapath_into(const char *path, char *buf);
 #define __amigapath(path) \
   ({ const char *__ap_in = (path); \
      __amigapath_into(__ap_in, (char *)__builtin_alloca(strlen(__ap_in) + 5)); })
+#define __amigacommand(command) __amigacommand_dup(command)
 #else
 /* Without IXPATHS, paths go to AmigaDOS unchanged.  */
 #define __amigapath(path) (path)
+#define __amigacommand(command) ((char *)(command))
 #endif
 
 #endif
