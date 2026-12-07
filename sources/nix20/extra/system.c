@@ -35,24 +35,43 @@ int execvp(const char *file, char *const argv[]) {
 }
 #endif
 asm(".globl _execvp; _execvp = _execv");
+
+/* Writes s at p in double quotes, as the shell and ReadArgs() read it, and
+   returns the end.  */
+static char *quote(char *p, const char *s) {
+	*p++ = '"';
+	for (; *s; s++) {
+		if (*s == '"' || *s == '*')
+			*p++ = '*';
+		*p++ = *s;
+	}
+	*p++ = '"';
+	return p;
+}
+
 int execv(const char *path, char *const argv[]) {
-	char *const*p;
-	char *cmd;
+	char *const *arg;
+	char *cmd, *p;
+	size_t len = 2 * strlen(path) + 3;
+	int rc;
 
-	int len = 1 + strlen(path);
-	for (p = argv; *p; ++p) {
-		len += 3 + strlen(*p);
+	for (arg = argv; *arg; arg++)
+		len += 2 * strlen(*arg) + 3;
+	if ((cmd = malloc(len)) == NULL) {
+		errno = ENOMEM;
+		return -1;
 	}
-	cmd = malloc(len);
-	strcpy(cmd, path);
 
-	if (*argv)
-	for (p = argv+1; *p; ++p) {
-		strcat(cmd, " \"");
-		strcat(cmd, *p);
-		strcat(cmd, "\"");
+	p = strpbrk(path, " \t\"*") ? quote(cmd, path) : stpcpy(cmd, path);
+	for (arg = *argv ? argv + 1 : argv; *arg; arg++) {
+		*p++ = ' ';
+		p = quote(p, *arg);
 	}
-	return system(cmd);
+	*p = '\0';
+
+	rc = system(cmd);
+	free(cmd);
+	return rc;
 }
 
 int execve(const char *path, char *const argv[], char *const envp[]) {
