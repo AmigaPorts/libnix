@@ -154,6 +154,13 @@ int main(void)
   printed_ld("[%.18Le]", 10000000000000000005.0L, "[1.000000000000000000e+19]");
   printed_ld("[%.18Le]", 10000000000000000015.0L, "[1.000000000000000002e+19]");
 
+  /* %.0g is %.1g */
+  printed_d("[%.0g]", 1e15, "[1e+15]");
+  printed_d("[%.0g]", 7.0, "[7]");
+  printed_d("[%.0g]", 0.5, "[0.5]");
+  printed_d("[%.0g]", 0.0, "[0]");
+  printed_d("[%.0G]", 2.5969767769083282e+119, "[3E+119]");
+
   /* widths and precisions past a short's range, by the length */
   check(snprintf(NULL, 0, "%40000d", 1) == 40000, "%40000d", "length");
   check(snprintf(NULL, 0, "%-70000d", 1) == 70000, "%-70000d", "length");

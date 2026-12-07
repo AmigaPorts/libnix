@@ -696,13 +696,10 @@ int PRINTF_FN(FILE *stream, const TCHAR *format, va_list args) {
 						if (type != CX_a && type != CX_A) {
 							if (type == CX_g || type == CX_G) {
 								isg = 1;
+								preci = original_preci; /* %.0g is %.1g */
 								if (exponent >= -4 && exponent < original_preci) {
 									--type; /* Fixed-point 'f' or 'F' */
 									/* Calculate digits_to_compute for %f. */
-									if (flags & ALTERNATEFLAG) {
-										/* With #, preci specifies the number of digits after the decimal point. */
-										preci = original_preci;
-									}
 									if (exponent >= 0) {
 										if ((flags & ALTERNATEFLAG) && preci == exponent + 1) {
 											++preci;
