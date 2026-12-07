@@ -27,6 +27,7 @@ all: check
 # as -mcrt=nix13, replaces the C runtime that CROSS_CFLAGS selects.
 
 TARGET_TESTS = \
+	access \
 	amigalib \
 	amigastubs \
 	atan2-zero \
@@ -112,6 +113,8 @@ CPU_SIMFLAGS = $(if $(findstring volamos,$(SIM)),$(if $(CROSS_CPU),--cpu $(CROSS
 # The library's flags, FAST_MATH as in Makefile.m68k-amigaos.
 FAST_MATH ?=
 LIB_CFLAGS = -I../sources/headers -fno-builtin $(FAST_MATH) -D__libnix__ -fno-tree-loop-distribute-patterns
+
+access_SRCS = ../sources/nix/extra/access.c
 
 # amiga.lib's support functions; the library stubs come from the installed
 # libamiga.a.
