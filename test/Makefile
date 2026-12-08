@@ -34,6 +34,7 @@ TARGET_TESTS = \
 	atan2f-zero \
 	c99math \
 	clock \
+	ctype \
 	dup_close \
 	fcmp \
 	fcntl_ioctl \
@@ -359,11 +360,14 @@ $(O)/$(1): $(wildcard $(1).c) $(call test_objs,$(1))
 	  $(wildcard $(1).c) $(call test_objs,$(1)) $$($(1)_LIBS)
 endef
 
-$(foreach t,$(filter-out cxa-dtors,$(TARGET_TESTS) $(THREAD_TESTS)),$(eval $(call test_program,$(t))))
+# The C++ tests use the installed libnix.
+CXX_TESTS = ctype cxa-dtors
 
-$(O)/cxa-dtors: cxa-dtors.cpp
+$(foreach t,$(filter-out $(CXX_TESTS),$(TARGET_TESTS) $(THREAD_TESTS)),$(eval $(call test_program,$(t))))
+
+$(CXX_TESTS:%=$(O)/%): $(O)/%: %.cpp
 	@mkdir -p $(@D)
-	$(Q)$(CROSS_CXX) $(CROSS_CFLAGS) -fuse-cxa-atexit -std=gnu++23 -o $@ $< $(cxa-dtors_LIBS)
+	$(Q)$(CROSS_CXX) $(CROSS_CFLAGS) -fuse-cxa-atexit -std=gnu++23 -o $@ $< $($*_LIBS)
 
 -include $(wildcard $(O)/*.d $(O)/obj/*/*.d)
 

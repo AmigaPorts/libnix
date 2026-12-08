@@ -75,13 +75,7 @@ extern __stdargs int toascii_l (int __c, locale_t __l);
 #define _X	0100
 #define	_B	0200
 
-#ifdef __HAVE_LOCALE_INFO__
-__stdargs const char *__locale_ctype_ (void);
-#else
-#define __locale_ctype_()	_ctype_
-#endif
-
-# define __CTYPE_PTR	(__locale_ctype_ ())
+# define __CTYPE_PTR	__ctype_ptr
 
 #ifndef __cplusplus
 /* These macros are intentionally written in a manner that will trigger
@@ -181,8 +175,10 @@ __stdargs const char *__locale_ctype_ptr_l (locale_t);
 
 #endif /* !__cplusplus */
 
-/* For C++ backward-compatibility only.  */
-extern const char	* _ctype_;
+/* The "C" locale's table, which libstdc++ uses.  */
+extern const char	_ctype_[];
+/* The current locale's: _ctype_, or one that setlocale() made.  */
+extern const char	*__ctype_ptr;
 
 _END_STD_C
 

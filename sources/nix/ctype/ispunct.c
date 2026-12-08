@@ -1,4 +1,4 @@
-extern const unsigned char * _ctype_;
+extern const char *__ctype_ptr;
 
 int ispunct(int c)
-{ return _ctype_[1+c]&16; }
+{ return __ctype_ptr[1+c]&16; }

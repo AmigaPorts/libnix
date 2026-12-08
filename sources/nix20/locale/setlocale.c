@@ -1,3 +1,4 @@
+#include <ctype.h>
 #include <limits.h>
 #include <locale.h>
 #include <string.h>
@@ -14,11 +15,8 @@ extern struct LocaleBase *LocaleBase;
 //extern char __localename[];
 extern struct Locale *__localevec[];
 
-/* for LC_CTYPE */
-extern const unsigned char _ctype___data[];
-__near
-extern const unsigned char * _ctype_;
-static unsigned char *ctype;
+/* for LC_CTYPE: the table that __ctype_ptr points at for a locale */
+static char *ctype;
 
 /* for LC_NUMERIC */
 extern char *__decimalpoint;
@@ -173,10 +171,10 @@ static char *__setlocale(size_t a, size_t b, const char *name) {
 						| (IsSpace(locale,i) ? 8 : 0) | (IsDigit(locale,i) ? 4 : 0) | (IsLower(locale,i) ? 2 : 0) | (IsUpper(locale,i) ? 1 : 0);
 			__ctypelocale = locale;
 		}
-		_ctype_ = ctype;
+		__ctype_ptr = ctype;
 	} else
 #endif
-		_ctype_ = _ctype___data;
+		__ctype_ptr = _ctype_;
 
 #ifndef __KICK13__
 	if (__localevec[LC_MONETARY - 1] != NULL) {
@@ -256,10 +254,8 @@ char *setlocale(int category, const char *name) {
 }
 
 void __initlocale(void) {
-	if ((ctype = malloc(257)) != NULL) {
-		if (setlocale(LC_ALL, "") != NULL) /* Set the default locale */
-			return;
-	}
+	ctype = malloc(1 + 256);
+	setlocale(LC_ALL, ""); /* Set the default locale */
 }
 
 void __exitlocale(void) {
