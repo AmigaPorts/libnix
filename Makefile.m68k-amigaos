@@ -331,7 +331,7 @@ libb/libnix4.library:
 	-o libnix4.library \
 	-Wl,-ulibVersionMajor=$(MAJOR),-ulibVersionMinor=$(MINOR),-ulibName=libnix4 \
 	$(STRIP)
-	$(AR) rcs libb/libnix4.a lib/nix/__initlibraries.o lib/nix/__initcpp.o lib/nix20/__nocommandline.o lib/nixmain/__stdiowin.o
+	$(AR) rcs libb/libnix4.a lib/nix/_ctype_.o lib/nix/__ctype_ptr.o lib/nix/__initlibraries.o lib/nix/__initcpp.o lib/nix20/__nocommandline.o lib/nixmain/__stdiowin.o
 	rsync libb/libnix4.a $(PREFIX)/$(target)/libnix/lib/
 	rsync libb/libnix4.library $(PREFIX)/$(target)/libnix/
 

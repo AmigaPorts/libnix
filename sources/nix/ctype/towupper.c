@@ -1,4 +1,4 @@
-extern const unsigned char * _ctype_;
+extern const char *__ctype_ptr;
 
 int towupper(int c)
-{ return _ctype_[1+c]&2?c+L'A'-L'a':c; }
+{ return __ctype_ptr[1+c]&2?c+L'A'-L'a':c; }

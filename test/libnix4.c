@@ -5,6 +5,7 @@
    (errno, the heap, stdio's buffers).  Prints what fails; the exit code is
    the number of failures.  */
 
+#include <ctype.h>
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -59,6 +60,11 @@ int main(void)
   errno = 0;
   strtol("99999999999999999999", NULL, 10);
   check(errno == ERANGE, "errno from strtol");
+
+  /* <ctype.h>'s macros, which read the copy of the "C" table that libnix4.a
+     links into the program, and its functions, which run in the library */
+  check(isalpha('a') && !isalpha('1') && isspace(' ') && isxdigit('F'), "ctype macros");
+  check((isalpha)('a') && !(isdigit)('a') && (toupper)('a') == 'A', "ctype functions");
 
   if (failures == 0)
     puts("PASS");
