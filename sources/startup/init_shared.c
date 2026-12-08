@@ -235,7 +235,7 @@ struct Library *__LibOpen_new_c(struct Library *parentLib asm("a6")) {
 
 	// apply datadata relocs, from the linker's table, which is not a4-relative
 	long *p;
-	asm volatile("lea	___datadata_relocs,%0" : "=r"(p));
+	asm volatile("lea	___datadata_relocs,%0" : "=a"(p));
 	long count = *p++;
 	long diff = (char*) &__lib - to;
 	while (count > 0) {
