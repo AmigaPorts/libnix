@@ -1,9 +1,10 @@
 // The classic locale of libstdc++, which uses libnix's _ctype_ table, must
-// agree with <ctype.h> in the "C" locale.
+// agree with <ctype.h> in the "C" locale, which a program starts in.
 
 #include <cctype>
 #include <clocale>
 #include <cstdio>
+#include <cstring>
 #include <locale>
 #include <sstream>
 #include <string>
@@ -24,8 +25,19 @@ static void check(const char *name, std::ctype_base::mask mask, int (*function)(
 
 int main()
 {
-    // libnix starts in the user's locale, whose table <ctype.h> then uses.
-    std::setlocale(LC_ALL, "C");
+    // A program starts in the "C" locale, as in glibc.
+    const char *name = std::setlocale(LC_ALL, nullptr);
+    if (!name || std::strcmp(name, "C") != 0) {
+        std::printf("FAIL: starts in \"%s\"\n", name ? name : "(null)");
+        failures++;
+    }
+    for (int c = 128; c < 256; c++) {
+        if (facet.is(std::ctype_base::mask(~0), static_cast<char>(c))) {
+            std::printf("FAIL: 0x%02x is in a class of the \"C\" locale\n", c);
+            failures++;
+        }
+    }
+
     check("isalnum", std::ctype_base::alnum, std::isalnum);
     check("isalpha", std::ctype_base::alpha, std::isalpha);
     check("iscntrl", std::ctype_base::cntrl, std::iscntrl);

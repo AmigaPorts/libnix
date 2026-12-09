@@ -243,6 +243,10 @@ char *setlocale(int category, const char *name) {
 	if (category == LC_ALL) {
 		a = 0;
 		b = 4;
+		/* one name if every category has the same locale, as in glibc */
+		if (name == NULL && __localevec[1] == __localevec[0] && __localevec[2] == __localevec[0]
+				&& __localevec[3] == __localevec[0] && __localevec[4] == __localevec[0])
+			b = 0;
 	} else
 		a = b = category - 1;
 
@@ -255,7 +259,8 @@ char *setlocale(int category, const char *name) {
 
 void __initlocale(void) {
 	ctype = malloc(1 + 256);
-	setlocale(LC_ALL, ""); /* Set the default locale */
+	/* a program starts in "C", until it calls setlocale(LC_ALL, "") */
+	setlocale(LC_ALL, "C");
 }
 
 void __exitlocale(void) {
