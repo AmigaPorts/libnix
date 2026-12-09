@@ -43,6 +43,8 @@ struct {
 };
 #define __lib __libdata.lib
 #define __libList __libdata.list
+// ld writes the version and revision into the library base by this name.
+asm(".globl ___lib\n.set ___lib,___libdata");
 
 const char __libName[80] = { 0 };
 const APTR __FuncTable__[];
@@ -153,13 +155,18 @@ APTR __LibInit_c(long __segListIn asm("a0"), struct Library *parentLib asm("d0")
 	__theParentLib = parentLib;
 	__segList = __segListIn;
 
-//	/* set up header data */
+	// ld writes the id string, and points rt_IdString at it: read the
+	// resident tag as ld left it, not as initialized here.
+	const struct Resident *romTag = &__RomTag;
+	asm("" : "+a"(romTag));
+
+	/* set up header data */
 	parentLib->lib_Node.ln_Type = NT_LIBRARY;
-	parentLib->lib_Node.ln_Name = __RomTag.rt_Name;
+	parentLib->lib_Node.ln_Name = romTag->rt_Name;
 	parentLib->lib_Flags = LIBF_CHANGED | LIBF_SUMUSED;
 	parentLib->lib_Version = __lib.lib_Version;
 	parentLib->lib_Revision = __lib.lib_Revision;
-	parentLib->lib_IdString = __RomTag.rt_IdString;
+	parentLib->lib_IdString = romTag->rt_IdString;
 
 	CopyMem(parentLib, &__lib, sizeof(__lib));
 

@@ -9,17 +9,29 @@
    sidick/volamos#478.  */
 
 #include <stdio.h>
+#include <string.h>
 #include <proto/exec.h>
 
 static int check(const char *name, int opens)
 {
 	struct Task *task = FindTask(NULL);
 	APTR trapdata = task->tc_TrapData;
-	struct Library *lib = OpenLibrary((CONST_STRPTR)name, 0);
+	/* the version the Makefile gives with -ulibVersionMajor */
+	struct Library *lib = OpenLibrary((CONST_STRPTR)name, 1);
+	size_t base = strlen(name) - strlen(".library");
 	int failed = 0;
 
-	if (lib)
+	if (lib) {
+		/* "<name without .library> 1.0 (<date>)" */
+		const char *id = (const char *)lib->lib_IdString;
+
+		if (lib->lib_Revision != 0 || strncmp(id, name, base) || strncmp(id + base, " 1.0 (", 6)) {
+			printf("%s: version %d.%d, id string \"%s\"\n", name, lib->lib_Version,
+			       lib->lib_Revision, id);
+			failed = 1;
+		}
 		CloseLibrary(lib);
+	}
 	if ((lib != NULL) != opens) {
 		printf("%s: %s\n", name, lib ? "opened" : "didn't open");
 		failed = 1;
