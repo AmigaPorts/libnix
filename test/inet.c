@@ -1,7 +1,7 @@
 /* inet_aton, inet_network: dotted addresses parse, and bytes above 0x7f
    are rejected rather than indexing the ctype table out of range. libnix's
-   table is Latin-1 and calls 0xa0 a space, so inet_aton needs its isascii()
-   test to refuse a trailing no-break space. */
+   table is Latin-1 and calls 0xa0 a space, so a trailing no-break space
+   must be refused. The malformed addresses are libc-test's. */
 #include <stdio.h>
 #include <sys/types.h>
 #include <netinet/in.h>
@@ -39,6 +39,16 @@ int main(void)
 	fail |= aton("10.0.0.1\xa0", 0, 0);
 	fail |= aton("10.0.0.1\xe9", 0, 0);
 	fail |= aton("10.0.\xb9.1", 0, 0);
+	fail |= aton("00377.0x0ff.65534", 1, 0xfffffffe);
+	fail |= aton("1.0xabcdef", 1, 0x01abcdef);
+	fail |= aton(".1.2.3", 0, 0);
+	fail |= aton("1..2.3", 0, 0);
+	fail |= aton("1.2.3.", 0, 0);
+	fail |= aton("1.2.3.4.5", 0, 0);
+	fail |= aton("1.256.2.3", 0, 0);
+	fail |= aton("1.2.4294967296.3", 0, 0);
+	fail |= aton("1.2.-4294967295.3", 0, 0);
+	fail |= aton("1.2. 3.4", 0, 0);
 
 	fail |= network("10.1", 0x0a01);
 	fail |= network("0x7f.1", 0x7f01);
