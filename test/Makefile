@@ -68,6 +68,7 @@ TARGET_TESTS = \
 	scanf_int \
 	scanf_round \
 	shared_init \
+	sincos \
 	sock_dup \
 	spawn \
 	sscanf \
@@ -256,6 +257,11 @@ romtag_CFLAGS = -I../sources/headers
 round_SRCS = ../sources/math/common/s_lround.c ../sources/math/common/s_llround.c
 round_CFLAGS = -fno-builtin
 round_LIBS = -lm
+
+# -fno-builtin: the sin() and cos() of the same argument stay two calls.
+sincos_SRCS = ../sources/math/double/sincos.c ../sources/math/float/sincosf.c ../sources/math/ldouble/sincosl.c
+sincos_CFLAGS = -fno-builtin
+sincos_LIBS = -lm
 
 # bebbo's self-tests of the narrow and wide printf engines.
 vfprintf_test_SRCS = ../sources/nix/stdio/__vfprintf_total_size.c ../sources/math/stdio/ami_printf_math.c
