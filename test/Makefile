@@ -32,6 +32,7 @@ TARGET_TESTS = \
 	amigastubs \
 	atan2-zero \
 	atan2f-zero \
+	bsdsocket_missing \
 	c99math \
 	clock \
 	ctype \
@@ -193,6 +194,9 @@ frexpl_CFLAGS = -fno-fast-math -fno-builtin
 frexpl_LIBS = -lm
 
 dup_close_SRCS = $(addprefix ../sources/nix/stdio/,dup.c dup2.c) ../sources/nix20/stdio/__initstdio.c
+
+bsdsocket_missing_SRCS = $(addprefix ../sources/socket/,arpa/inet_pton.c arpa/inet_ntop.c socket/addrinfo.c)
+bsdsocket_missing_LIBS = -lsocket
 
 sock_dup_SRCS = $(dup_close_SRCS)
 sock_dup_LIBS = -lsocket
