@@ -680,6 +680,7 @@ if (!ignore)
 				unsigned long long vv = 0;
 				int base;
 				int min = 0;
+				int digits = 0;
 
 				if (!type)
 					ptr--;
@@ -725,10 +726,13 @@ if (!ignore)
 						vv = vv * base + hexval(c);
 					else
 						v = v * base + hexval(c);
+					digits = 1;
 					NEXT(c);
 				}
 
-				if (min && size == 2) {
+				/* a sign without a digit: give both back. Not size == 2,
+				 * which NEXT() leaves at 2 when one digit ends the input */
+				if (min && !digits) {
 					PREV(c);
 					c = min;
 				}

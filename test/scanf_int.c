@@ -1,8 +1,10 @@
-/* scanf %i and %x prefixes, narrow and wide, with the results glibc gives:
-   %i takes its base from a 0 or 0x prefix, "0x" without a hex digit is a
-   matching failure, a field width counts the prefix, and the wide functions,
-   whose ungetwc() keeps one character, read the same as the narrow ones.
-   Prints what fails; the exit code is the number of failures.  */
+/* scanf %i and %x prefixes, and a sign with one digit or none, narrow and
+   wide, with the results glibc gives: %i takes its base from a 0 or 0x
+   prefix, "0x" without a hex digit is a matching failure, a field width
+   counts the prefix, a sign is no number without a digit, and the wide
+   functions, whose ungetwc() keeps one character, read the same as the
+   narrow ones.  Prints what fails; the exit code is the number of
+   failures.  */
 
 #include <stdio.h>
 #include <wchar.h>
@@ -32,6 +34,10 @@ static const struct {
   { "%i%n", "08", 1, 0, 1 },
   { "%x%n", "08", 1, 8, 2 },
   { "%3i%n", "0X1A", 1, 1, 3 },
+  { "%d%n", "-3", 1, -3, 2 },
+  { "%d%n", "+7", 1, 7, 2 },
+  { "%d%n", "-", 0, -1, -1 },
+  { "%d%n", "-x", 0, -1, -1 },
 };
 
 static void widen(wchar_t *w, const char *s)
