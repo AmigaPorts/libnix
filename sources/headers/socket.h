@@ -4,11 +4,27 @@
 /*
 **
 */
+#include <exec/libraries.h>
 #include <netdb.h>
 #include <amitcp/usergroup.h>
 #include <amitcp/socketbasetags.h>
 #include "socket_libs.h"
 #include "stdio.h"
+
+/*
+** bsdsocket.library as __initsocket() opened it, or NULL without a TCP/IP
+** stack.  BSDSOCKET_HAS() tells whether it has the function at the vector
+** -lvo: Roadshow added inet_pton(), getaddrinfo() and others to the AmiTCP
+** API, and stacks with only that API have a shorter jump table.
+*/
+extern struct Library *SocketBase;
+#define BSDSOCKET_HAS(lvo) (SocketBase && SocketBase->lib_NegSize >= (lvo))
+#define LVO_INET_NTOP     600
+#define LVO_INET_PTON     606
+#define LVO_FREEADDRINFO  804
+#define LVO_GETADDRINFO   810
+#define LVO_GAI_STRERROR  816
+#define LVO_GETNAMEINFO   822
 
 #ifndef MAXLOGNAME
 #define	MAXLOGNAME	12
