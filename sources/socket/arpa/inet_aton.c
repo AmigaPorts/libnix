@@ -25,11 +25,15 @@
  *
  * Unlike musl, and like glibc and the BSDs, whitespace may follow the
  * address. Only ASCII whitespace: libnix's ctype table is Latin-1.
+ *
+ * Unlike musl with a 32-bit unsigned long, and like glibc, a part that
+ * overflows strtoul() is rejected, rather than taken for 0xffffffff.
  */
 
 #include <sys/types.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
+#include <errno.h>
 #include <stdlib.h>
 
 static int is_digit(char c)
@@ -48,11 +52,14 @@ int inet_aton(const char *s0, struct in_addr *dest)
 	unsigned char *d = (void *)dest;
 	unsigned long a[4] = { 0 };
 	char *z;
-	int i;
+	int i, saved = errno, overflow;
 
 	for (i = 0; i < 4; i++) {
+		errno = 0;
 		a[i] = strtoul(s, &z, 0);
-		if (z == s || !is_digit(*s)) {
+		overflow = errno == ERANGE;
+		errno = saved;
+		if (z == s || !is_digit(*s) || overflow) {
 			return 0;
 		}
 		if (*z != '.') {
