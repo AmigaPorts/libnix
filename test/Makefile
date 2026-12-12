@@ -30,6 +30,7 @@ TARGET_TESTS = \
 	access \
 	amigalib \
 	amigastubs \
+	arc4random \
 	atan2-zero \
 	atan2f-zero \
 	bsdsocket_missing \
@@ -183,6 +184,9 @@ fma_SRCS = ../sources/math/common/s_fma.c ../sources/math/common/sf_fma.c
 fma_LIBFLAGS = -I../sources/math/mathfp
 fma_CFLAGS = -fno-builtin
 fma_LIBS = -lm
+
+arc4random_SRCS = ../sources/nix/misc/getentropy.c \
+	$(addprefix ../sources/nix/stdlib/,arc4random.c arc4random_uniform.c)
 
 fnmatch_SRCS = ../sources/nix/extra/fnmatch.c
 fnmatch_CFLAGS = -D_GNU_SOURCE
