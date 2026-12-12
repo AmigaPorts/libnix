@@ -83,6 +83,7 @@ TARGET_TESTS = \
 	system \
 	vfprintf_test \
 	vfwprintf_test \
+	wctype \
 	wmemset \
 	wprintf
 
@@ -315,6 +316,8 @@ sysinfo_SRCS = ../sources/nix20/misc/uname.c ../sources/nix/extra/getpid.c ../so
 # Unix paths, which the toolchain builds libnix with.
 system_SRCS = ../sources/nix20/extra/system.c ../sources/nix20/stdio/popen.c $(addprefix ../sources/nix/extra/,__amigacommand.c __amigapath.c __amigaquote.c)
 system_LIBFLAGS = -DIXPATHS
+
+wctype_SRCS = $(addprefix ../sources/nix/ctype/,towlower.c towupper.c)
 
 wmemset_SRCS = ../sources/nix/string/wmemset.c
 
