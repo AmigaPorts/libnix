@@ -54,11 +54,12 @@ find nix20   -name "*.o" \
 find nixmain -name "*.o" >> ofiles.txt
 find math    -name "*.o" >> ofiles.txt
 
-# all function names
+# all function names, except those with register arguments, such as
+# @__mulsi3: mkstub handles only C names, and programs get these from libgcc
 rm -f all.def
 while IFS="" read -r p || [ -n "$p" ]
 do
-  objdump_symbols "$p" | grep " 0000 01" | grep " .text" | xargs -0 | grep .text | awk '{print $6;}' >> all.def
+  objdump_symbols "$p" | grep " 0000 01" | grep " .text" | xargs -0 | grep .text | awk '$6 !~ /@/ {print $6;}' >> all.def
 done < ofiles.txt
 
 cat all.def | grep . | sort > alls.def
