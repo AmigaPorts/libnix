@@ -35,6 +35,7 @@ TARGET_TESTS = \
 	atan2f-zero \
 	bsdsocket_missing \
 	c99math \
+	checkstack \
 	clock \
 	ctype \
 	dup_close \
@@ -111,6 +112,10 @@ SHARED_TESTS = shared_init
 # Start commands through PIPE: and by AmigaDOS paths, only under volamos.
 COMMAND_TESTS = popen spawn system
 
+# Run without --sanitize, which reports writes below sp: __markstack() fills
+# the free stack.
+UNSANITIZED_TESTS = checkstack
+
 # volamos runs the CPU and FPU the tests are built for, as
 # baseboards/volamos.exp in m68k-amigaos-gcc does for check-c.
 CROSS_CPU = $(word 1,$(subst -, ,$(patsubst -m%,%,$(filter -m68020% -m68030 -m68040 -m68060,$(CROSS_CFLAGS)))))
@@ -147,6 +152,8 @@ atan2-zero_LIBS = -lm
 atan2f-zero_SRCS = ../sources/math/trans/atan2f.c
 atan2f-zero_CFLAGS = -fno-fast-math -fno-builtin
 atan2f-zero_LIBS = -lm
+
+checkstack_SRCS = ../sources/nix/misc/stkchk.c
 
 c99math_SRCS = \
 	$(addprefix ../sources/math/ldouble/, \
@@ -391,6 +398,7 @@ check-target: $(addprefix $(O)/,$(RUN_TESTS))
 	done; \
 	for t in $(RUN_TESTS); do \
 		flags="$(SIMFLAGS) $(CPU_SIMFLAGS)"; \
+		case " $(UNSANITIZED_TESTS) " in *" $$t "*) flags="$(filter-out --sanitize,$(SIMFLAGS)) $(CPU_SIMFLAGS)";; esac; \
 		case " $(NET_TESTS) " in *" $$t "*) flags="$$flags $(NET_SIMFLAGS)";; esac; \
 		case " $(LIBRARY_TESTS) " in *" $$t "*) \
 			lib=$$($(CROSS_CC) -mcrt=library -print-file-name=../libnix4.library); \
