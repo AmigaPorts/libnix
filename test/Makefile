@@ -28,6 +28,7 @@ all: check
 
 TARGET_TESTS = \
 	access \
+	aligned_alloc \
 	amigalib \
 	amigastubs \
 	arc4random \
@@ -126,6 +127,8 @@ FAST_MATH ?=
 LIB_CFLAGS = -I../sources/headers -fno-builtin $(FAST_MATH) -D__libnix__ -fno-tree-loop-distribute-patterns
 
 access_SRCS = ../sources/nix/extra/access.c
+
+aligned_alloc_SRCS = $(addprefix ../sources/nix/stdlib/,aligned_alloc.c malloc.c realloc.c)
 
 # amiga.lib's support functions; the library stubs come from the installed
 # libamiga.a.
