@@ -34,8 +34,9 @@ static int filled(const unsigned char *p, int c, size_t size)
 }
 
 /* A block of each size at once, between blocks of malloc(), which must keep
-   their contents.  */
-static void test_align(size_t align)
+   their contents.  With RESIZE, realloc() frees the aligned blocks, else
+   free().  */
+static void test_align(size_t align, int resize)
 {
   unsigned char *p[NSIZES], *q[NSIZES];
   size_t i;
@@ -54,8 +55,11 @@ static void test_align(size_t align)
   for (i = 0; i < NSIZES; i++)
     {
       check(filled(p[i], i + 1, sizes[i]), "contents", align, sizes[i]);
-      p[i] = realloc(p[i], sizes[i] + 500);
-      check(p[i] && filled(p[i], i + 1, sizes[i]), "realloc", align, sizes[i]);
+      if (resize)
+        {
+          p[i] = realloc(p[i], sizes[i] + 500);
+          check(p[i] && filled(p[i], i + 1, sizes[i]), "realloc", align, sizes[i]);
+        }
     }
   for (i = 0; i < NSIZES; i++)
     {
@@ -84,14 +88,19 @@ int main(void)
      second one, all the memory must be back in the system.  */
   printf("aligned_alloc\n");
   for (i = 0; i < NALIGNS; i++)
-    test_align(aligns[i]);
+    test_align(aligns[i], 1);
   test_error(0, 8, EINVAL, "EINVAL");
   test_error(24, 8, EINVAL, "EINVAL");
   test_error(16, SIZE_MAX - 8, ENOMEM, "ENOMEM");
   test_error((size_t)1 << 31, 1, ENOMEM, "ENOMEM");
+  test_error(4, 1 << 30, ENOMEM, "out of memory");
+  test_error(16, 1 << 30, ENOMEM, "out of memory");
   before = AvailMem(MEMF_ANY);
   for (i = 0; i < NALIGNS; i++)
-    test_align(aligns[i]);
+    {
+      test_align(aligns[i], 0);
+      test_align(aligns[i], 1);
+    }
   check(AvailMem(MEMF_ANY) == before, "memory given back", 0, 0);
 
   printf("aligned_alloc: %d failures\n", failures);
