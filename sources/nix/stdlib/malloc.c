@@ -4,6 +4,7 @@
  * 24-Apr-94 cleanup for malloc changed
  */
 
+#include <errno.h>
 #include <stdlib.h>
 #include <exec/lists.h>
 #include <exec/memory.h>
@@ -145,8 +146,10 @@ void *malloc(size_t size)
   struct MemHeader *b;
   ULONG size2,*a = NULL;
 
-  if ((int)size < 0)
+  if ((int)size < 0) {
+	  errno = ENOMEM;
 	  return 0;
+  }
 
   size = (size + 3) & ~3;
 
@@ -186,6 +189,9 @@ void *malloc(size_t size)
 
 //	printf("malloc    %08lx: %ld\n", a, size); fflush(stdout);
 
+  if (!a) {
+	  errno = ENOMEM;
+  }
   return a;
 }
 
